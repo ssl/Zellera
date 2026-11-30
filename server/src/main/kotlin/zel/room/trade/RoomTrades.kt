@@ -11,7 +11,6 @@ import zel.game.players.WalletWrites
 import zel.protocol.generated.FurniListRemoveMultipleOut
 import zel.protocol.generated.FurniListRemoveMultipleOutCodec
 import zel.protocol.outgoing.inventory.AddRoomItem
-import zel.protocol.outgoing.inventory.InventoryFurni
 import zel.protocol.outgoing.inventory.InventoryUpdateItem
 import zel.protocol.outgoing.users.UserCredits
 import zel.protocol.trading.TradeClosed
@@ -312,7 +311,7 @@ class RoomTrades(
         if (given.isNotEmpty()) {
             client.send(
                 FurniListRemoveMultipleOutCodec,
-                FurniListRemoveMultipleOut(given.map { InventoryFurni.entry(it).stripId }),
+                FurniListRemoveMultipleOut(given.map { it.stripId }),
             )
         }
         if (received.isNotEmpty()) {

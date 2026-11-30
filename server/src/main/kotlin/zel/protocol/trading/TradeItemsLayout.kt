@@ -40,7 +40,7 @@ internal object TradeItemsLayout {
         w.string(base.type.code)
         w.int(item.id)
         w.int(base.spriteId)
-        w.int(InventoryFurni.entry(item).category)
+        w.int(InventoryFurni.categoryAndStuffData(item).first)
         w.boolean(base.stacksInInventory && !item.isLimited)
         StuffData.write(w, base.services.inventoryStuff.of(item))
         w.int(0)

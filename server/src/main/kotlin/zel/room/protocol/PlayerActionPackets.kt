@@ -53,7 +53,7 @@ class PlayerActionPackets(
         if (targetId == id || giver.stats.tally.respectsLeft <= 0) return
         val roomId = registry.roomOf(id) ?: return
         if (registry.roomOf(targetId) != roomId) return
-        player(targetId)?.let { Respect.give(giver, it) }
+        player(targetId)?.takeUnless { it.stats.contacts.userBlocked(id) }?.let { Respect.give(giver, it) }
     }
 
     private fun pass(

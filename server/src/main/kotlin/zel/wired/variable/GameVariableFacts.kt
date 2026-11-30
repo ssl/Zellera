@@ -36,6 +36,7 @@ class GameVariableFacts(
     private val timezones: (Room) -> String,
     private val transit: TransitData,
     private val isFrozen: (Room, RoomUnit) -> Boolean = { _, _ -> false },
+    private val roomMuteEnds: (Room, Int) -> Int = { _, _ -> 0 },
     private val writer: WiredWriter = WiredWriter.Inline,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : VariableFacts {
@@ -126,15 +127,7 @@ class GameVariableFacts(
     override fun muted(
         scope: RoomScope,
         playerId: Int,
-    ): Boolean {
-        val until =
-            clients
-                .onlinePlayer(playerId)
-                ?.stats
-                ?.standing
-                ?.mutedUntil ?: 0
-        return until > clock() / MILLIS_PER_SECOND
-    }
+    ): Boolean = roomMuteEnds(scope.room, playerId) > clock() / MILLIS_PER_SECOND
 
     override fun team(
         scope: RoomScope,

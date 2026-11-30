@@ -199,6 +199,7 @@ internal class WiredEngineWiring(
                         ::timezone,
                         core.transitStore,
                         { room, unit -> userEffects.get()?.isFrozen(room, unit) == true },
+                        { room, playerId -> core.mutes.of(room).players[playerId] ?: 0 },
                         writer = core.wiredWriter,
                     ),
                 )

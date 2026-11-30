@@ -48,6 +48,10 @@ class ContractRules(
                 "receive_text_limit"
             }
 
+            kind == ContractKind.REWARD && save.text.length > REWARD_TEXT_LIMIT -> {
+                "receive_text_limit"
+            }
+
             kind == ContractKind.REWARD && refusedCategory(save.category) -> {
                 "invalid_earning_category"
             }
@@ -124,6 +128,7 @@ class ContractRules(
 
     private companion object {
         const val RECEIVE_TEXT_LIMIT = 60
+        const val REWARD_TEXT_LIMIT = 200
         const val HIGHEST_REFUSED = 12
         val LAYOUTS = setOf(Contract.LAYOUT_GENERIC, Contract.LAYOUT_GAMES)
     }

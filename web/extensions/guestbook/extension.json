@@ -5,7 +5,7 @@
   "server": "server.mjs",
   "needs": {
     "tables": ["entries"],
-    "lookups": ["players", "blocks", "filter"],
+    "lookups": ["players", "blocks", "filter", "standing"],
     "permissions": ["moderation.tickets"]
   },
   "theme": {

@@ -22,13 +22,14 @@ const ASSET = /^(?!.*\.\.)[a-z0-9][a-z0-9_./-]*\.(css|js)$/i;
 const SLOT = /^[a-z][a-z0-9-]{0,31}$/;
 const MIGRATION = /^V([1-9]\d{0,5})__([a-z0-9_]{1,80})\.sql$/;
 const GATES = ['photos', 'players', 'community'];
-export const LOOKUPS = Object.freeze(['players', 'blocks', 'filter']);
+export const LOOKUPS = Object.freeze(['players', 'blocks', 'filter', 'standing']);
 const NO_FILTER = 'chat.unfiltered';
 
 export const LOOKUP_GRANTS = Object.freeze([
   { table: 'players', select: ['id', 'name', 'figure', 'gender', 'rank_id'] },
   { table: 'player_preferences', select: ['player_id', 'hide_profile'] },
   { table: 'player_blocks', select: ['player_id', 'blocked_id'] },
+  { table: 'player_standing', select: ['player_id', 'muted_until'] },
   { table: 'rank_permissions', select: ['rank_id', 'permission_code'] },
   { table: 'word_filters', select: ['word', 'replacement'] },
   { table: 'settings', select: ['name', 'value'] },
@@ -362,6 +363,12 @@ export const lookups = (ext, query, { wordFilter = null, viewer = null } = {}) =
     out.blocks = Object.freeze({
       blocked: async (by, whom) => positiveId(Number(by)) && positiveId(Number(whom))
         && (await query('SELECT 1 FROM player_blocks WHERE player_id = ? AND blocked_id = ? LIMIT 1', [Number(by), Number(whom)])).length > 0,
+    });
+  }
+  if (ext.lookups.includes('standing')) {
+    out.standing = Object.freeze({
+      muted: async (id) => positiveId(Number(id))
+        && (await query('SELECT 1 FROM player_standing WHERE player_id = ? AND muted_until > UNIX_TIMESTAMP() LIMIT 1', [Number(id)])).length > 0,
     });
   }
   if (ext.lookups.includes('filter')) {

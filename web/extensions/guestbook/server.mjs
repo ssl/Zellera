@@ -22,16 +22,10 @@ export default (ext) => {
     return owner;
   };
 
-  const muted = async (ctx, viewer) => {
-    const [row] = await ctx.db.query(sql`SELECT 1 FROM player_standing
-      WHERE player_id = ${viewer.id} AND muted_until > UNIX_TIMESTAMP() LIMIT 1`);
-    return Boolean(row);
-  };
-
   const writeRefusal = async (ctx, owner, viewer) => {
     if (!viewer.loggedIn) return 'login';
     if (await ctx.blocks.blocked(owner.id, viewer.id)) return 'blocked';
-    if (await muted(ctx, viewer)) return 'muted';
+    if (await ctx.standing.muted(viewer.id)) return 'muted';
     return null;
   };
 

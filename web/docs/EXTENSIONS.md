@@ -43,7 +43,7 @@ web/extensions/<name>/
   "server": "server.mjs",
   "needs": {
     "tables": ["entries"],
-    "lookups": ["players", "blocks", "filter"],
+    "lookups": ["players", "blocks", "filter", "standing"],
     "permissions": ["moderation.tickets"]
   },
   "theme": {
@@ -60,7 +60,7 @@ web/extensions/<name>/
   start with an extension that needs another version than the one running.
 - `needs.tables`: the extension's own tables, named `ext_<name>_<table>` in the database (`ext_guestbook_entries`).
   Its SQL may name these and nothing else.
-- `needs.lookups`: the read-only game lookups it gets (below): `players`, `blocks`, `filter`.
+- `needs.lookups`: the read-only game lookups it gets (below): `players`, `blocks`, `filter`, `standing`.
 - `needs.permissions`: the housekeeping keys it may ask about (`viewer.can(key)`), from the keys housekeeping knows
   (`web/hk-api/_guard.mjs`).
 - `theme.slots`: stylesheets and scripts added to every theme page whose route entry lists that slot (the default
@@ -102,6 +102,7 @@ The handler gets `ctx`:
 | `ctx.db.write(sql\`…\`)` | `INSERT`, `UPDATE` or `DELETE` of its own tables, in POST routes only |
 | `ctx.players` | `byId(id)`, `byName(name)`, `byIds(ids)` → `{ id, name, figure, gender, private }` (`needs.lookups: players`) |
 | `ctx.blocks` | `blocked(by, whom)`: whether `by` blocked `whom` in the game (`needs.lookups: blocks`) |
+| `ctx.standing` | `muted(id)`: whether the player is muted in the game now (`needs.lookups: standing`) |
 | `await ctx.filter(text)` | `{ text, hidden }`: the game's word filter on what the viewer wrote, as room chat filters a line (below) (`needs.lookups: filter`) |
 | `await ctx.rateLimit(bucket, max, seconds)` | `false` after it answered 429; counted per player, or per address when logged out |
 | `ctx.json(status, value)`, `ctx.error(status, message, extra)` | the answer, in the site API's shape (`{ ok, ... }`, `{ ok: false, error, field?, reason? }`) |
@@ -140,7 +141,7 @@ line's end. No foreign keys to the game's tables: keep player ids as plain colum
   the same: the web's account has rights on `ext_migrations` and on each
   declared `ext_<name>_<table>` (`web/grants.mjs`, run by `zel`), nothing more there. The game's
   tables are reached only through the lookups, which read a few columns (id, name, figure, gender, the profile's
-  privacy, blocks, the keys of a rank, the filtered words and the filter's two settings).
+  privacy, blocks, a mute's end, the keys of a rank, the filtered words and the filter's two settings).
 - **Text.** What players write is data: a widget sets it with `textContent` (the theme's `h()`), never `innerHTML`.
 
 ## Theme side

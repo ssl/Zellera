@@ -251,12 +251,7 @@ class ReportPackets(
 
     private fun reportingStatus(s: PacketSession) {
         val player = s.client.player ?: return
-        val latest = manager.tickets.filedBy(player.profile.id).maxOfOrNull { it.createdAt }
-        val code =
-            when {
-                latest != null && clock() - latest < config.getInt("moderation.reports.gap.seconds") -> TOO_RECENT
-                else -> START_REPORT
-            }
+        val code = if (reportedRecently(player)) TOO_RECENT else START_REPORT
         val caseType = if (code == START_REPORT) 0 else 1
         s.send(GuideReportingStatusOutCodec, ModerationMessages.guideReportingStatus(code, caseType))
     }
@@ -345,12 +340,8 @@ class ReportPackets(
     /** Null for a bad line. */
     private fun pickedLines(lines: List<Pair<Int, String>>): List<Pair<Int, String>>? =
         lines
-            .map { (author, text) -> author to ModerationInput.cleaned(text) }
-            .takeIf { picked ->
-                picked.all { (author, text) ->
-                    PacketIds.isId(author) && ModerationInput.isPrivateChatLine(text)
-                }
-            }
+            .map { (author, text) -> author to ModerationInput.roomChatLine(text) }
+            .takeIf { picked -> picked.all { (author, _) -> PacketIds.isId(author) } }
 
     private fun keptLines(
         lines: List<Pair<Int, String>>,
@@ -388,12 +379,8 @@ class ReportPackets(
         val reporterId = player.profile.id
         val logs = ArrayList<ChatlogLine>(m.lines.size)
         for (line in m.lines) {
-            val said = ModerationInput.cleaned(line.text)
-            if (!ModerationInput.isPrivateChatAuthor(line.userId, reporterId, target.id) ||
-                !ModerationInput.isPrivateChatLine(said)
-            ) {
-                return
-            }
+            val said = ModerationInput.privateChatLine(line.text)
+            if (!ModerationInput.isPrivateChatAuthor(line.userId, reporterId, target.id)) return
             val name = if (line.userId == target.id) target.name else player.profile.name
             logs.add(ChatlogLine(0, line.userId, name, said))
         }
@@ -415,11 +402,16 @@ class ReportPackets(
     /** None past the waiting limit, which sends the waiting list instead. */
     private fun mayReport(s: PacketSession): Boolean {
         val player = s.client.player ?: return false
-        if (!reportCooldown.acquire(s.client)) return false
+        if (!reportCooldown.acquire(s.client) || reportedRecently(player)) return false
         val waiting = manager.tickets.filedBy(player.profile.id)
         if (waiting.size < rules.limits.reportsOpenPerPlayer) return true
         s.send(CallForHelpPendingCallsOutCodec, ModerationMessages.pendingCalls(waiting))
         return false
+    }
+
+    private fun reportedRecently(player: Player): Boolean {
+        val latest = manager.tickets.latestFiledAt(player.profile.id) ?: return false
+        return clock() - latest < config.getInt(GAP_KEY)
     }
 
     private fun file(issue: SupportTicket) {
@@ -458,6 +450,7 @@ class ReportPackets(
 
     private companion object {
         const val CFH_CREATED = "cfh.created"
+        const val GAP_KEY = "moderation.reports.gap.seconds"
         const val AUTO_CLOSE_MILLIS = 1_000L
         const val RATE_DELETE_MS = 1000L
         const val BULLY_RECEIVED = 0

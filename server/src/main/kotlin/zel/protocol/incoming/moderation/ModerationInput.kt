@@ -3,14 +3,15 @@ package zel.protocol.incoming.moderation
 import zel.game.moderation.SupportTicket
 import zel.game.moderation.TicketState
 import zel.game.players.Player
+import zel.protocol.friends.FriendInput
 import zel.protocol.typed.PacketIds
+import zel.room.chat.ChatText
 
 object ModerationInput {
     const val MAX_MESSAGE_LENGTH = 500
     const val MAX_ROOM_CHAT_LOGS = 1000
     const val MAX_PRIVATE_CHAT_LOGS = 100
     const val MAX_TICKET_BATCH = 100
-    private const val MAX_LINE_LENGTH = 500
 
     fun cleaned(text: String?): String = text.orEmpty().trim(' ').filterNot { it.isISOControl() }
 
@@ -22,7 +23,9 @@ object ModerationInput {
 
     fun isPrivateChatCount(size: Int): Boolean = size in 1..MAX_PRIVATE_CHAT_LOGS
 
-    fun isPrivateChatLine(text: String): Boolean = text.length <= MAX_LINE_LENGTH
+    fun roomChatLine(text: String?): String = cleaned(text).take(ChatText.MAX_LENGTH)
+
+    fun privateChatLine(text: String?): String = cleaned(text).take(FriendInput.MAX_CHAT_LENGTH)
 
     fun isPrivateChatAuthor(
         author: Int,

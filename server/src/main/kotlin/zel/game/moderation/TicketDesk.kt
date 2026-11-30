@@ -36,6 +36,8 @@ class TicketDesk(
 
     fun filedBy(playerId: Int): List<SupportTicket> = open().filter { it.reporterId == playerId }
 
+    fun latestFiledAt(playerId: Int): Int? = ticketStore.latestFiledAt(playerId)
+
     /** True while [moderatorId] holds a ticket [reporterId] filed: what they say to the reporter answers it. */
     fun isAnswering(
         moderatorId: Int,

@@ -4,7 +4,7 @@ internal object FriendInput {
     /** The longest name a player can have. */
     const val MAX_NAME_LENGTH = 15
 
-    private const val MAX_CHAT_LENGTH = 255
+    const val MAX_CHAT_LENGTH = 255
 
     /** What the invitation box of the client lets through. */
     private const val MAX_INVITE_LENGTH = 120

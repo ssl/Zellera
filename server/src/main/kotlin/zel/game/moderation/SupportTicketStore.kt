@@ -59,6 +59,11 @@ class SupportTicketStore(
         return desk
     }
 
+    fun latestFiledAt(reporterId: Int): Int? =
+        log.orFallback("latest report of $reporterId", null) {
+            queries.select(SELECT_LATEST, reporterId).first { row -> row.getInt(1).takeUnless { row.wasNull() } }
+        }
+
     fun byId(
         id: Int,
         loadPhoto: (Int) -> OwnedFurni?,
@@ -143,6 +148,7 @@ class SupportTicketStore(
                 "LEFT JOIN players moderator ON moderator.id = t.moderator_id "
         const val SELECT_ON_DESK = "${SELECT_TICKETS}WHERE t.status IN ('open', 'picked') ORDER BY t.id"
         const val SELECT_ONE = "${SELECT_TICKETS}WHERE t.id = ?"
+        const val SELECT_LATEST = "SELECT MAX(created_at) FROM support_tickets WHERE reporter_id = ?"
         const val SELECT_LINES =
             "SELECT l.player_id, l.message, p.name FROM support_ticket_lines l " +
                 "LEFT JOIN players p ON p.id = l.player_id WHERE l.ticket_id = ? ORDER BY l.line_no"

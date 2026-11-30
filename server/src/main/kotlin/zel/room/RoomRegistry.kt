@@ -27,7 +27,7 @@ class RoomRegistry(
     private val clock: RoomClock = RoomClock.System,
     private val report: TickReport = TickReport.Log,
     /** Waits for the room's earlier writes, so a load never reads rows its last unload has yet to save. */
-    private val settle: (Int) -> Unit = {},
+    private val settle: (Int) -> Boolean = { true },
 ) : RoomDirectory {
     private val rooms = ConcurrentHashMap<Int, LoadedRoom>()
     private val supplied = ConcurrentHashMap<Int, FloorSource>()
@@ -158,7 +158,10 @@ class RoomRegistry(
 
     @Suppress("TooGenericExceptionCaught") // loaded parts still unload
     private fun build(roomId: Int): LoadedRoom? {
-        settle(roomId)
+        if (!settle(roomId)) {
+            log.warn("room {}: not loaded while its earlier writes are still pending", roomId)
+            return null
+        }
         val info = infos(roomId) ?: return null
         val floor = (supplied[roomId] ?: floors).floorOf(info)
         if (floor == null) {

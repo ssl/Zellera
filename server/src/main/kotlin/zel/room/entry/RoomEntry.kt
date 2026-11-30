@@ -100,7 +100,7 @@ class RoomEntry(
         var entered: Boolean? = null
         var tries = 0
         while (entered == null && tries < LOAD_TRIES) {
-            registry.load(roomId) ?: return
+            registry.load(roomId) ?: return environment.landing(player)
             entered =
                 registry.withRoom(roomId) { scope ->
                     attempt(scope, pending, passwordFits, arrival, skipsDoor)

@@ -1,7 +1,5 @@
 package zel.room
 
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -79,19 +77,15 @@ class OrderedRoomWrites(
     fun settle(roomId: Int): Boolean {
         val done = CountDownLatch(1)
         write(roomId, Runnable { done.countDown() })
-        val settled =
-            try {
-                done.await(patience.toMillis(), TimeUnit.MILLISECONDS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                false
-            }
-        if (!settled) log.warn("room {}: loading before its earlier writes finished", roomId)
-        return settled
+        return try {
+            done.await(patience.toMillis(), TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
     }
 
     private companion object {
-        val log: Logger = LoggerFactory.getLogger(OrderedRoomWrites::class.java)
         const val DEFAULT_PATIENCE_SECONDS = 10L
     }
 }

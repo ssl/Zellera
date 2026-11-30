@@ -255,7 +255,7 @@ class EngineRoomPort(
     }
 
     override fun mayDelete(roomId: Int): Boolean {
-        registry.load(roomId)
+        registry.load(roomId) ?: return false
         return registry.withRoom(roomId) { scope ->
             scope.room.furni
                 .all()
@@ -267,7 +267,7 @@ class EngineRoomPort(
         roomId: Int,
         owner: Player,
     ): Boolean {
-        registry.load(roomId)
+        registry.load(roomId) ?: return false
         val furni = registry.withRoom(roomId) { closing.empty(it, owner) }
         return closing.written() && furni?.getNow(false) != false
     }

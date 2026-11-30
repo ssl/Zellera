@@ -113,6 +113,26 @@ class DatabaseWriter(
         }
     }
 
+    fun tryWrite(
+        label: String,
+        job: Runnable,
+    ): Boolean {
+        if (workers.isShutdown || !places.tryAcquire()) return false
+        val write = Write(label, job)
+        pending.add(write)
+        try {
+            workers.execute {
+                places.release()
+                write.run()
+            }
+        } catch (_: RejectedExecutionException) {
+            places.release()
+            write.finish()
+            return false
+        }
+        return true
+    }
+
     fun write(
         key: Any,
         label: String,

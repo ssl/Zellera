@@ -62,6 +62,12 @@ class GameThreads(
         if (writer == null) run(task) else writer.write(WRITE_LABEL, task)
     }
 
+    fun tryWrite(task: Runnable): Boolean {
+        if (writer != null) return writer.tryWrite(WRITE_LABEL, task)
+        run(task)
+        return true
+    }
+
     /** Without a writer it runs on the pool, unordered. */
     fun write(
         key: Any,

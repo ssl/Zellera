@@ -518,6 +518,12 @@ internal object ConfigKeys {
                 Suspicions.WINDOW_HOURS,
                 "Hours of suspicious activity that count toward that score.",
             )
+            int(
+                Suspicions.UNNAMED_KEY.removePrefix("security."),
+                Suspicions.UNNAMED_PER_ADDRESS,
+                "Suspicions without a player kept per client address an hour; further ones are neither saved nor " +
+                    "logged. An IPv6 address counts as its /64; 0 keeps none.",
+            )
             flag(
                 ClientCheck.ON_KEY.removePrefix("security."),
                 false,

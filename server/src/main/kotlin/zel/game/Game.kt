@@ -132,7 +132,13 @@ class Game(
         )
     }
     val suspicions: Suspicions by lazy {
-        Suspicions(core.database.dataSource, configuration, { threading.write(it) }, { now() })
+        Suspicions(
+            core.database.dataSource,
+            configuration,
+            { threading.write(it) },
+            { now() },
+            { threading.tryWrite(it) },
+        )
     }
     val chatStyles: ChatStyles by lazy { ChatStyles(core.database) }
     val chatBubbles = ChatBubbleStyles()

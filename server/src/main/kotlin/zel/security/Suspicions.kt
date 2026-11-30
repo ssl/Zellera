@@ -55,8 +55,10 @@ class Suspicions(
     private val config: Configuration,
     private val write: (Runnable) -> Unit,
     private val now: () -> Int,
+    private val offer: (Runnable) -> Boolean,
 ) : SuspicionLog {
     private val sql = Sql(dataSource)
+    private val unnamed = UnnamedQuota { config.getInt(UNNAMED_KEY, UNNAMED_PER_ADDRESS) }
     private val scores = ConcurrentHashMap<Int, Score>()
     private val refreshing = ConcurrentHashMap.newKeySet<Int>()
 
@@ -68,23 +70,26 @@ class Suspicions(
         detail: String,
     ) {
         val at = now()
+        if (playerId == null && !unnamed.takes(address, at)) return
         log.info("suspicious: {} player {} from {}: {}", kind.key, playerId ?: "-", address ?: "-", detail)
         if (playerId != null) scores.computeIfPresent(playerId) { _, score -> score.plus(kind.weight) }
-        write(
-            Runnable {
-                runCatching {
-                    sql.write(INSERT) {
-                        value(playerId)
-                        string(address.orEmpty().take(ADDRESS_LENGTH))
-                        string(device.orEmpty().take(DEVICE_LENGTH))
-                        string(kind.key)
-                        int(kind.weight)
-                        string(detail.take(DETAIL_LENGTH))
-                        int(at)
-                    }
-                }.onFailure { log.warn("suspicion not saved: {}", it.message) }
-            },
-        )
+        val queued =
+            offer(
+                Runnable {
+                    runCatching {
+                        sql.write(INSERT) {
+                            value(playerId)
+                            string(address.orEmpty().take(ADDRESS_LENGTH))
+                            string(device.orEmpty().take(DEVICE_LENGTH))
+                            string(kind.key)
+                            int(kind.weight)
+                            string(detail.take(DETAIL_LENGTH))
+                            int(at)
+                        }
+                    }.onFailure { log.warn("suspicion not saved: {}", it.message) }
+                },
+            )
+        if (!queued) log.warn("suspicion not saved: the write queue is full")
     }
 
     override fun muted(playerId: Int): Boolean {
@@ -130,6 +135,8 @@ class Suspicions(
         const val WINDOW_KEY = "security.suspicion.window_hours"
         const val MUTE_SCORE = 10
         const val WINDOW_HOURS = 24
+        const val UNNAMED_KEY = "security.suspicion.unnamed_per_address"
+        const val UNNAMED_PER_ADDRESS = 3
         private const val REREAD_SECONDS = 60
         private const val SECONDS_PER_HOUR = 3600
         private const val ADDRESS_LENGTH = 45

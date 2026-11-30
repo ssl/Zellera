@@ -57,6 +57,7 @@ class RoomPets(
     private val writes: RoomWrites,
     private val maxPetsInRoom: () -> Int,
     val tuning: PetTuning = PetTuning(),
+    private val inRoom: (Int, (RoomScope) -> Unit) -> Unit = { _, _ -> },
 ) : RoomPart {
     /** Shared by all rooms; a room's entry is only touched under that room's lock. */
     private val rooms = ConcurrentHashMap<Room, RoomPetSet>()
@@ -132,7 +133,8 @@ class RoomPets(
                 jumps.clear(pet)
                 rowOf(pet.pet, unitOf(scope, pet), scope.room.info.id).also { scope.room.units.remove(pet.unitIndex) }
             }
-        writes.write(scope.room.info.id, Runnable { store.saveAll(rows) })
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { store.saveAll(rows, roomId) })
     }
 
     /** Read off the lock, so placing and speaking never query them. */
@@ -198,7 +200,7 @@ class RoomPets(
         scope.out.send(Lane.Now, Audience.Player(playerId), PetRemovedFromInventoryOutCodec, removed)
         placed.nextChatAt = scope.now() + SMILE_MILLIS
         placed.nextActionAt = scope.now() + SMILE_MILLIS
-        save(scope, placed)
+        entered(scope, placed)
         if (pet is MonsterPlant) {
             faceFirst(scope, placed, playerUnit)
             val ownerId = room.info.ownerId
@@ -248,7 +250,7 @@ class RoomPets(
         scope.out.send(Lane.Now, owner, PetRemovedFromInventoryOutCodec, removed)
         val unit = unitOf(scope, placed) ?: return
         plants.planted(scope, placed, unit)
-        save(scope, placed)
+        entered(scope, placed)
         persist(Runnable { PlayerActions.progress(plant.userId, CountedAction.PLANT_MONSTER_PLANT, 1) })
     }
 
@@ -263,7 +265,7 @@ class RoomPets(
         placed.nextChatAt = scope.now() + SMILE_MILLIS
         placed.nextActionAt = scope.now() + SMILE_MILLIS
         placed.schedule(RoomPet.Next.Greet, scope.now())
-        save(scope, placed)
+        entered(scope, placed)
         persist(Runnable { acquired(pet) })
     }
 
@@ -293,7 +295,7 @@ class RoomPets(
         val placed = putDown(scope, baby, tile, direction)
         placed.nextChatAt = scope.now() + SMILE_MILLIS
         placed.nextActionAt = scope.now() + SMILE_MILLIS
-        save(scope, placed)
+        entered(scope, placed)
     }
 
     fun <T> toOwner(
@@ -384,7 +386,8 @@ class RoomPets(
         }
         dismountRider(scope, placed)
         remove(scope, placed)
-        writes.write(scope.room.info.id, Runnable { store.save(rowOf(pet, null, 0)) })
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { store.save(rowOf(pet, null, 0), roomId) })
         if (receiver == null) return
         receiver.inventory.pets.put(pet)
         val added = inventoryEntry(pet, receiver === player)
@@ -400,7 +403,8 @@ class RoomPets(
             dismountRider(scope, placed)
             remove(scope, placed)
             val pet = placed.pet
-            writes.write(scope.room.info.id, Runnable { store.save(rowOf(pet, null, 0)) })
+            val roomId = scope.room.info.id
+            writes.write(roomId, Runnable { store.save(rowOf(pet, null, 0), roomId) })
             val owner = host.player(playerId) ?: return@forEach
             owner.inventory.pets.put(pet)
             val added = inventoryEntry(pet, true)
@@ -510,7 +514,26 @@ class RoomPets(
     ) {
         val roomId = scope.room.info.id
         val row = rowOf(placed.pet, unitOf(scope, placed), roomId)
-        writes.write(roomId, Runnable { store.save(row) })
+        writes.write(roomId, Runnable { store.save(row, roomId) })
+    }
+
+    private fun entered(
+        scope: RoomScope,
+        placed: RoomPet,
+    ) {
+        val roomId = scope.room.info.id
+        val pet = placed.pet
+        val row = rowOf(pet, unitOf(scope, placed), roomId)
+        writes.write(roomId, Runnable { if (!store.place(row, pet.userId)) inRoom(roomId) { unplace(it, pet) } })
+    }
+
+    private fun unplace(
+        scope: RoomScope,
+        pet: Pet,
+    ) {
+        val placed = byId(scope, pet.id)?.takeIf { it.pet === pet } ?: return
+        dismountRider(scope, placed)
+        remove(scope, placed)
     }
 
     private fun putDown(

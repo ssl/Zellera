@@ -84,16 +84,39 @@ class PetStore(
             sql.select(SWITCHES_SQL, roomId).first { RoomSwitches(it.getBoolean(1), it.getBoolean(2)) } ?: NO_SWITCHES
         }
 
-    fun save(row: Row) {
+    fun place(
+        row: Row,
+        ownerId: Int,
+    ): Boolean =
+        log.orFallback("placing pet ${row.id}", false) {
+            sql.write(PLACE_SQL) {
+                bindRow(row)
+                int(ownerId)
+            } == 1
+        }
+
+    fun save(
+        row: Row,
+        inRoom: Int,
+    ) {
         log.orFallback("saving pet ${row.id}", Unit) {
-            sql.write(UPDATE_SQL) { bindRow(row) }
+            sql.write(UPDATE_IN_ROOM_SQL) {
+                bindRow(row)
+                int(inRoom)
+            }
         }
     }
 
-    fun saveAll(rows: Collection<Row>) {
+    fun saveAll(
+        rows: Collection<Row>,
+        inRoom: Int,
+    ) {
         if (rows.isEmpty()) return
         log.orFallback("saving ${rows.size} pets", Unit) {
-            sql.writeEach(UPDATE_SQL, rows) { bindRow(it) }
+            sql.writeEach(UPDATE_IN_ROOM_SQL, rows) {
+                bindRow(it)
+                int(inRoom)
+            }
         }
     }
 
@@ -222,6 +245,8 @@ class PetStore(
         const val UPDATE_SQL =
             "UPDATE pets SET room_id = ?, x = ?, y = ?, z = ?, direction = ?, experience = ?, energy = ?, " +
                 "happiness = ?, thirst = ?, respect = ? WHERE id = ?"
+        const val UPDATE_IN_ROOM_SQL = "$UPDATE_SQL AND room_id = ?"
+        const val PLACE_SQL = "$UPDATE_SQL AND player_id = ? AND room_id IS NULL"
         const val PLANT_SQL =
             "UPDATE pets JOIN monster_plants ON monster_plants.pet_id = pets.id " +
                 "SET pets.born_at = ?, monster_plants.dies_at = ?, monster_plants.is_dead = FALSE WHERE pets.id = ?"

@@ -146,7 +146,10 @@ internal class CoreWiring(
             { scope, unit -> walking.sendNow(scope, listOf(unit)) },
             { roomId, delay, job -> rooms.get()?.post(roomId, delay, job) },
         )
-    val units = BotsAndPets(services, walking, life, heads, roomWrites)
+    val units =
+        BotsAndPets(services, walking, life, heads, roomWrites) { roomId, block ->
+            rooms.get()?.post(roomId, block = block)
+        }
     val trades =
         RoomTrades(
             walking,

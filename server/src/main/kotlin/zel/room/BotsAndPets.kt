@@ -27,6 +27,7 @@ internal class BotsAndPets(
     private val roomLife: RoomLife,
     heads: HeadTurns,
     writes: RoomWrites,
+    inRoom: (Int, (RoomScope) -> Unit) -> Unit,
 ) {
     private val units = services.units
     val bots = RoomBots(BotStore(services.dataSource), walking, units, heads::heard, writes)
@@ -39,6 +40,7 @@ internal class BotsAndPets(
             writes,
             { rules.roomMaxPets },
             petTuning(rules.pets),
+            inRoom,
         )
     private val life = PetLife(pets)
     private val care = PetCare(pets, services.persist).also { pets.care = it }

@@ -4,6 +4,7 @@ import zel.protocol.generated.RaidProtectionSettingsOut
 import zel.protocol.generated.RaidProtectionSettingsOutCodec
 import zel.protocol.generated.RaidProtectionSettingsResultOut
 import zel.protocol.generated.RaidProtectionSettingsResultOutCodec
+import zel.room.entry.DoorCheck
 
 class RaidProtection(
     private val store: RightsStore,
@@ -91,6 +92,6 @@ class RaidProtection(
         const val NO_RIGHTS = 3
         const val INVALID = 4
         const val CONFIRM = 5
-        private const val MANAGE_LEVEL = 1
+        private const val MANAGE_LEVEL = DoorCheck.OWNER
     }
 }

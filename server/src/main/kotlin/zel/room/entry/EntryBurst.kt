@@ -350,10 +350,7 @@ class EntryBurst(
             scope,
             playerId,
             RaidProtectionCapabilityOutCodec,
-            RaidProtectionCapabilityOut(
-                roomId,
-                level >= DoorCheck.RIGHTS,
-            ),
+            RaidProtectionCapabilityOut(roomId, owner),
         )
         val badges =
             leaving

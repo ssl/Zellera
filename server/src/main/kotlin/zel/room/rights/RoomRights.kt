@@ -134,7 +134,7 @@ class RoomRights(
             scope,
             playerId,
             RaidProtectionCapabilityOutCodec,
-            RaidProtectionCapabilityOut(roomId, level >= DoorCheck.RIGHTS),
+            RaidProtectionCapabilityOut(roomId, level >= DoorCheck.OWNER),
         )
     }
 

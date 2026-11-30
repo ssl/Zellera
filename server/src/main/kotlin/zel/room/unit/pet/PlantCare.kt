@@ -12,6 +12,7 @@ import zel.protocol.generated.PetStatusUpdateOut
 import zel.protocol.generated.PetStatusUpdateOutCodec
 import zel.protocol.generated.PetSupplementedNotificationOutCodec
 import zel.room.RoomScope
+import zel.room.RoomWrites
 import zel.room.tick.Audience
 import zel.room.tick.Lane
 
@@ -19,6 +20,7 @@ class PlantCare(
     private val pets: RoomPets,
     private val store: PetStore,
     private val persist: (Runnable) -> Unit,
+    private val writes: RoomWrites,
 ) {
     fun treat(
         scope: RoomScope,
@@ -30,7 +32,7 @@ class PlantCare(
         if (!dead && !needsTreat(plant)) return
         PetCare.showHand(scope, player)
         plant.receiveRespect()
-        if (!dead) refill(plant)
+        if (!dead) refill(scope, plant)
         scope.out.send(Lane.Now, Audience.Room, PetRespectNotificationOutCodec, PetMessages.respect(plant))
         pets.save(scope, placed)
         if (dead) return
@@ -49,7 +51,7 @@ class PlantCare(
         val placed = pets.byId(scope, petId) ?: return
         val plant = placed.pet as? MonsterPlant ?: return
         if (plant.isDead || plant.userId != playerId) return
-        refill(plant)
+        refill(scope, plant)
         plant.cheer(SUPPLEMENT_HAPPINESS)
         sendStatus(scope, placed, plant)
         val notification = PetMessages.supplemented(petId, playerId, type)
@@ -107,10 +109,15 @@ class PlantCare(
         sendStatus(scope, placed, plant)
     }
 
-    fun died(plant: MonsterPlant) {
-        persist(
+    fun died(
+        scope: RoomScope,
+        plant: MonsterPlant,
+    ) {
+        val roomId = scope.room.info.id
+        writes.write(
+            roomId,
             Runnable {
-                if (store.markDead(plant.id)) pets.host.progress(plant.userId, GameEvents.PLANT_DIED, 1)
+                if (store.markDead(plant.id, roomId)) pets.host.progress(plant.userId, GameEvents.PLANT_DIED, 1)
             },
         )
     }
@@ -123,7 +130,7 @@ class PlantCare(
     ) {
         val stageAtDeath = plant.stage
         plant.restoreLife()
-        saveClock(plant)
+        saveClock(scope, plant)
         val notification = PetMessages.supplemented(plant.id, playerId, REVIVE_SUPPLEMENT)
         scope.out.send(Lane.Now, Audience.Room, PetSupplementedNotificationOutCodec, notification)
         pets.unitOf(scope, placed)?.let { pets.plants.revived(scope, placed, plant, it, stageAtDeath) }
@@ -136,19 +143,26 @@ class PlantCare(
         plant: MonsterPlant,
     ) {
         plant.finishGrowing()
-        saveClock(plant)
+        saveClock(scope, plant)
         pets.unitOf(scope, placed)?.let { pets.plants.fertilised(scope, plant, it) }
         sendStatus(scope, placed, plant)
     }
 
-    private fun refill(plant: MonsterPlant) {
+    private fun refill(
+        scope: RoomScope,
+        plant: MonsterPlant,
+    ) {
         plant.dieAt(pets.host.nowSeconds() + plant.lifespanSeconds())
-        saveClock(plant)
+        saveClock(scope, plant)
     }
 
-    private fun saveClock(plant: MonsterPlant) {
+    private fun saveClock(
+        scope: RoomScope,
+        plant: MonsterPlant,
+    ) {
         val clock = PetStore.PlantClock(plant.id, plant.created, pets.host.nowSeconds() + plant.secondsToLive())
-        persist(Runnable { store.savePlant(clock) })
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { store.savePlant(clock, roomId) })
     }
 
     fun sendStatus(

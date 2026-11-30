@@ -263,7 +263,7 @@ class PlantLife(
         unit.statuses.clear()
         unit.setStatus(PetLines.POSTURE, GRAVE)
         unit.changed = true
-        pets.plantCare.died(plant)
+        pets.plantCare.died(scope, plant)
         pets.save(scope, placed)
     }
 

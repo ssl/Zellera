@@ -63,7 +63,7 @@ class RoomPets(
     private val rooms = ConcurrentHashMap<Room, RoomPetSet>()
 
     val plants = PlantLife(this)
-    val plantCare = PlantCare(this, store, persist)
+    val plantCare = PlantCare(this, store, persist, writes)
     val growth = PetGrowth(this, persist)
     val meals = PetMeals(this, store, persist)
     val needs = PetNeeds(this)

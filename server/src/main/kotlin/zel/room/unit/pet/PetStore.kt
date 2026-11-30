@@ -125,12 +125,16 @@ class PetStore(
         }
     }
 
-    fun savePlant(clock: PlantClock) {
+    fun savePlant(
+        clock: PlantClock,
+        inRoom: Int,
+    ) {
         log.orFallback("saving plant ${clock.id}", Unit) {
             sql.write(PLANT_SQL) {
                 int(clock.created)
                 intOrNull(clock.deathAt)
                 int(clock.id)
+                int(inRoom)
             }
         }
     }
@@ -340,8 +344,16 @@ class PetStore(
             }
         }
 
-    fun markDead(id: Int): Boolean =
-        log.orFallback("saving the death of plant $id", false) { sql.write(DEAD_SQL, id) > 0 }
+    fun markDead(
+        id: Int,
+        inRoom: Int,
+    ): Boolean =
+        log.orFallback("saving the death of plant $id", false) {
+            sql.write(DEAD_SQL) {
+                int(id)
+                int(inRoom)
+            } > 0
+        }
 
     fun delete(id: Int): Boolean = log.orFallback("deleting pet $id", false) { sql.write(DELETE_SQL, id) == 1 }
 
@@ -373,8 +385,11 @@ class PetStore(
         const val INVENTORY_SQL = "SELECT player_id FROM pets WHERE id = ? AND room_id IS NULL LIMIT 1"
         const val PLANT_SQL =
             "UPDATE pets JOIN monster_plants ON monster_plants.pet_id = pets.id " +
-                "SET pets.born_at = ?, monster_plants.dies_at = ?, monster_plants.is_dead = FALSE WHERE pets.id = ?"
-        const val DEAD_SQL = "UPDATE monster_plants SET is_dead = TRUE WHERE pet_id = ? AND is_dead = FALSE"
+                "SET pets.born_at = ?, monster_plants.dies_at = ?, monster_plants.is_dead = FALSE " +
+                "WHERE pets.id = ? AND pets.room_id = ?"
+        const val DEAD_SQL =
+            "UPDATE monster_plants JOIN pets ON pets.id = monster_plants.pet_id SET monster_plants.is_dead = TRUE " +
+                "WHERE monster_plants.pet_id = ? AND pets.room_id = ? AND monster_plants.is_dead = FALSE"
         const val PLANT_IN_ROOM_SQL = "UPDATE monster_plants JOIN pets ON pets.id = monster_plants.pet_id SET"
         const val ALLOW_BREEDING_SQL =
             "$PLANT_IN_ROOM_SQL monster_plants.allow_breeding = ? WHERE monster_plants.pet_id = ? AND pets.room_id = ?"

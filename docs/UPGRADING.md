@@ -2,8 +2,8 @@
 
 ```
 ./zel upgrade                       # to the newest released version
-./zel upgrade --to v1.2.0           # to that one
-./zel upgrade zellera-1.2.0.zip     # to the bundle you downloaded
+./zel upgrade --to v1.3.0           # to that one
+./zel upgrade zellera-1.3.0.zip     # to the bundle you downloaded
 ```
 
 The same command works in a release bundle and in a git checkout; how it gets the new version differs.

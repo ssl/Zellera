@@ -211,7 +211,7 @@ cmd_upgrade() {
   local target="" yes="" zip="" force=""
   while [ $# -gt 0 ]; do
     case $1 in
-      --to) target=${2:?--to needs a version, like v1.2.0}; shift ;;
+      --to) target=${2:?--to needs a version, like v1.3.0}; shift ;;
       --yes) yes=1 ;;
       --force) force=1 ;;
       -*) fail "upgrade takes --to <version> or a bundle zip, --yes and --force" ;;

@@ -109,7 +109,8 @@ internal class ContentPack private constructor(
         }
 
         private fun checkFilePath(entry: String) {
-            if (entry.startsWith("/") || entry.contains('\\') || entry.split('/').contains("..")) {
+            val segments = entry.split('/')
+            if (entry.startsWith("/") || entry.contains('\\') || ".." in segments || segments.any(String::isEmpty)) {
                 throw ContentPackException("unsafe path in the manifest: $entry")
             }
             if (FILE_PREFIXES.none(entry::startsWith)) {

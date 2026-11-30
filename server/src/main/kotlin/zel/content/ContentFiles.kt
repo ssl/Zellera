@@ -38,7 +38,8 @@ internal class ContentFiles(
             }
 
             entry.startsWith(BADGE_PARTS) -> {
-                dir(dirs.data, "ZEL_DATA_DIR", entry).resolve("badgeparts").resolve(entry.removePrefix(BADGE_PARTS))
+                val folder = dir(dirs.data, "ZEL_DATA_DIR", entry).resolve("badgeparts")
+                inside(folder, entry.removePrefix(BADGE_PARTS), entry)
             }
 
             entry.startsWith(ARENAS) -> {
@@ -48,7 +49,7 @@ internal class ContentFiles(
             }
 
             entry.startsWith(ASSETS) -> {
-                dir(dirs.assets, "ZEL_ASSET_DIR", entry).resolve(entry.removePrefix(ASSETS))
+                inside(dir(dirs.assets, "ZEL_ASSET_DIR", entry), entry.removePrefix(ASSETS), entry)
             }
 
             else -> {
@@ -66,6 +67,19 @@ internal class ContentFiles(
         }
         val file = CLIENT_DATA_FILES[name] ?: throw ContentPackException("unknown client data file: $entry")
         return dir(dirs.gamedata, "ZEL_GAMEDATA_DIR", entry).resolve(file)
+    }
+
+    private fun inside(
+        base: Path,
+        name: String,
+        entry: String,
+    ): Path {
+        val folder = base.normalize()
+        val target = folder.resolve(name).normalize()
+        if (Path.of(name).isAbsolute || target == folder || !target.startsWith(folder)) {
+            throw ContentPackException("unsafe path in the pack: $entry")
+        }
+        return target
     }
 
     private fun dir(

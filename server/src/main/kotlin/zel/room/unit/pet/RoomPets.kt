@@ -2,6 +2,7 @@ package zel.room.unit.pet
 
 import zel.game.achievements.GameEvents
 import zel.game.games.GameAchievementCounters
+import zel.game.items.Item
 import zel.game.permissions.Privilege
 import zel.game.permissions.isAnyOwner
 import zel.game.pets.MonsterPlant
@@ -503,6 +504,15 @@ class RoomPets(
         if (placed.muted || petsOf(scope.room).switches.muteAllPets) return
         val unit = unitOf(scope, placed) ?: return
         scope.raise(RoomEvent.Says(unit.index, "", shout = false, styleId = PET_STYLE))
+    }
+
+    fun giveBack(
+        playerId: Int,
+        item: Item,
+    ) {
+        store
+            .create { connection -> host.newFurni(connection, playerId, item) }
+            ?.let { refund -> host.player(playerId)?.let { it.inventory.furni.deliver(refund) } }
     }
 
     /** Deletes the pet's row, on the persistence executor's thread. */

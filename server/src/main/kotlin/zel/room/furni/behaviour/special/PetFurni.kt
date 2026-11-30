@@ -239,9 +239,11 @@ class PetFurni(
         if (pets.treatmentWith(scope, playerId, petId, item) == null) return
         // The treatment leaves the owner's list first, by the negated id the list shows it by.
         scope.out.send(Lane.Now, Audience.Player(playerId), FurniListRemoveOutCodec, FurniListRemoveOut(-furni.id))
-        val roomId = scope.room.info.id
-        part.spend(scope, furni, picker = playerId) {
-            part.post(roomId) { later -> pets.treatmentWith(later, playerId, petId, item)?.invoke() }
+        val giveBack = { _: Unit -> part.persist(Runnable { part.host.giveFurni(playerId, item) }) }
+        part.becomes(scope, furni, { Unit }, giveBack) { later, left, spent ->
+            left.removed(later, playerId)
+            left.heights(later)
+            if (spent != null) pets.treatmentWith(later, playerId, petId, item)?.invoke() ?: giveBack(spent)
         }
     }
 

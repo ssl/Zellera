@@ -132,10 +132,18 @@ class PlantBreeding(
     fun rebreed(
         scope: RoomScope,
         plant: MonsterPlant,
+        refused: () -> Unit,
     ) {
         plant.breedable = true
         val roomId = scope.room.info.id
-        writes.write(roomId, Runnable { if (!store.rebreed(plant.id, roomId)) resync(roomId, listOf(plant)) })
+        writes.write(
+            roomId,
+            Runnable {
+                if (store.rebreed(plant.id, roomId)) return@Runnable
+                refused()
+                resync(roomId, listOf(plant))
+            },
+        )
     }
 
     private fun breed(

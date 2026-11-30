@@ -77,7 +77,7 @@ class PlantCare(
             }
 
             fitsRebreed(item.interaction.name, plant) -> {
-                { rebreed(scope, placed, plant) }
+                { rebreed(scope, placed, plant) { pets.giveBack(playerId, item) } }
             }
 
             else -> {
@@ -103,8 +103,9 @@ class PlantCare(
         scope: RoomScope,
         placed: RoomPet,
         plant: MonsterPlant,
+        refused: () -> Unit,
     ) {
-        pets.breeding.rebreed(scope, plant)
+        pets.breeding.rebreed(scope, plant, refused)
         pets.unitOf(scope, placed)?.let { pets.plants.rebred(scope, plant, it) }
         sendStatus(scope, placed, plant)
     }

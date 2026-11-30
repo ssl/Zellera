@@ -91,9 +91,7 @@ class HorseCare(
             roomId,
             Runnable {
                 if (store.saddle(horse.id, playerId, item.id, roomId)) return@Runnable
-                store
-                    .create { connection -> pets.host.newFurni(connection, playerId, item) }
-                    ?.let { refund -> pets.host.player(playerId)?.let { it.inventory.furni.deliver(refund) } }
+                pets.giveBack(playerId, item)
                 resync(roomId, horse)
             },
         )

@@ -524,16 +524,26 @@ class RoomPets(
         val roomId = scope.room.info.id
         val pet = placed.pet
         val row = rowOf(pet, unitOf(scope, placed), roomId)
-        writes.write(roomId, Runnable { if (!store.place(row, pet.userId)) inRoom(roomId) { unplace(it, pet) } })
+        writes.write(
+            roomId,
+            Runnable {
+                if (store.place(row, pet.userId)) return@Runnable
+                val keeper = store.inventoryOf(pet.id)
+                inRoom(roomId) { unplace(it, pet, keeper) }
+            },
+        )
     }
 
     private fun unplace(
         scope: RoomScope,
         pet: Pet,
+        keeper: Int?,
     ) {
-        val placed = byId(scope, pet.id)?.takeIf { it.pet === pet } ?: return
-        dismountRider(scope, placed)
-        remove(scope, placed)
+        byId(scope, pet.id)?.takeIf { it.pet === pet }?.let { placed ->
+            dismountRider(scope, placed)
+            remove(scope, placed)
+        }
+        if (keeper == pet.userId) toInventory(pet, acquired = false)
     }
 
     private fun putDown(

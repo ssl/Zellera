@@ -23,12 +23,17 @@ class TradeRequests(
         if (partnerIndex < 0 || partnerIndex == askerIndex) return TradeOpening.Ignored
         placeFailure(scope, asker, tradeMode)?.let { return TradeOpening.Refused(it) }
         val partner = playerAt(scope, partnerIndex) ?: return TradeOpening.Ignored
-        if (partner.stats.contacts.userIgnored(asker.profile.id)) return TradeOpening.Ignored
+        if (refuses(partner, asker.profile.id)) return TradeOpening.Ignored
         if (!asker.stats.standing.tradePass) return TradeOpening.NeedsTradePass
         return standing(scope, asker, Role.ASKER)
             ?: standing(scope, partner, Role.PARTNER)
             ?: TradeOpening.Opens(Trade.Side(asker, askerIndex), Trade.Side(partner, partnerIndex))
     }
+
+    private fun refuses(
+        partner: Player,
+        askerId: Int,
+    ): Boolean = partner.stats.contacts.let { it.userIgnored(askerId) || it.userBlocked(askerId) }
 
     private fun placeFailure(
         scope: RoomScope,

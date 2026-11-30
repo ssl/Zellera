@@ -95,6 +95,7 @@ class RaidWatch(
         val client = player.client
         val address = client?.let { ClientAddress.of(it.channel) }
         val device = player.device?.usable("id")
+        watch.handled.remove(player.profile.id)
         watch.arrivals += Arrival(player.profile.id, nowSeconds(), address, device)
         look(scope, watch)
     }

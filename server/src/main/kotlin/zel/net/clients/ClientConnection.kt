@@ -60,6 +60,7 @@ class ClientConnection(
 
     private val cooldowns = Cooldowns()
     private val messengerStarted = AtomicBoolean()
+    private val greeted = AtomicBoolean()
     private val closed = AtomicBoolean()
     private val loggedOut = CompletableFuture<Boolean>()
     private val heldPackets = ConcurrentLinkedQueue<Runnable>()
@@ -85,6 +86,8 @@ class ClientConnection(
     }
 
     fun startMessengerOnce(): Boolean = !messengerStarted.getAndSet(true)
+
+    fun helloOnce(): Boolean = !greeted.getAndSet(true)
 
     /** A refused message does not move the gap. */
     fun allow(

@@ -43,7 +43,11 @@ class HandshakePackets(
     override val routes =
         listOf(
             PacketRoute(ClientHelloInCodec, requiresPlayer = false) { session, m ->
-                session.client.releaseName = m.release.trim()
+                if (session.client.helloOnce()) {
+                    session.client.releaseName = releaseOf(m.release)
+                } else {
+                    clients.close(session.client)
+                }
             },
             PacketRoute(InitDiffieHandshakeInCodec, requiresPlayer = false) { session, _ ->
                 initDiffie(session)
@@ -68,6 +72,8 @@ class HandshakePackets(
                 clientCheck?.answered(session.client, m)
             },
         )
+
+    private fun releaseOf(said: String): String = said.trim().take(RELEASE_LENGTH).filter { it in ' '..'~' }
 
     /** Once per connection; a second ask, or one with encryption off, ends the connection. */
     private fun initDiffie(session: PacketSession) {
@@ -135,6 +141,7 @@ class HandshakePackets(
     }
 
     private companion object {
+        const val RELEASE_LENGTH = 64
         const val NEVER = Long.MIN_VALUE
         const val SHUFFLE_STAGE = "shuffle"
         const val MISSING_KEY_WARNING_GAP_MILLIS = 60_000L

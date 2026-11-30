@@ -4,7 +4,6 @@ import zel.db.allOrNothing
 import zel.db.first
 import zel.db.rows
 import zel.db.write
-import zel.db.writeEach
 import zel.game.icons.IconRoster.Price
 import zel.game.icons.IconRoster.StoredIcon
 import zel.game.icons.IconRoster.StoredSet
@@ -118,11 +117,15 @@ internal class IconStore(
         dataSource.connection.use { connection ->
             if (iconIds.isEmpty()) {
                 connection.write(SEEN_ALL) { int(playerId) }
-            } else {
-                connection.writeEach(SEEN_ONE, iconIds) {
-                    int(playerId)
-                    int(it)
-                }
+                return
+            }
+            val wanted = iconIds.toSet()
+            val unseen = connection.rows(SELECT_UNSEEN, { int(playerId) }) { it.getInt("icon_id") }
+            val seen = unseen.filter(wanted::contains)
+            if (seen.isEmpty()) return
+            connection.write("$SEEN_ALL AND icon_id IN (${seen.joinToString(",") { "?" }})") {
+                int(playerId)
+                seen.forEach { int(it) }
             }
         }
     }
@@ -152,6 +155,6 @@ internal class IconStore(
             WHERE player_id = ? AND icon_id = ?
             """
         const val SEEN_ALL = "UPDATE player_icons SET unseen = FALSE WHERE player_id = ?"
-        const val SEEN_ONE = "UPDATE player_icons SET unseen = FALSE WHERE player_id = ? AND icon_id = ?"
+        const val SELECT_UNSEEN = "SELECT icon_id FROM player_icons WHERE player_id = ? AND unseen"
     }
 }

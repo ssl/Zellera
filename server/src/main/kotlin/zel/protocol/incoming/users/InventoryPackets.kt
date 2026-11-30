@@ -17,6 +17,7 @@ import zel.protocol.outgoing.inventory.InventoryPets
 import zel.protocol.typed.ClientCooldown
 import zel.protocol.typed.PacketPackage
 import zel.protocol.typed.PacketRoute
+import zel.protocol.typed.PacketSession
 import zel.protocol.typed.player
 import zel.server.GameServices
 
@@ -25,6 +26,7 @@ class InventoryPackets(
 ) : PacketPackage {
     private val furniCooldown = ClientCooldown("inventory.items", FURNI_GAP_MS)
     private val landingFurniCooldown = ClientCooldown("inventory.items.landing", FURNI_GAP_MS)
+    private val iconSeenCooldown = ClientCooldown("inventory.icons.seen", ICON_SEEN_GAP_MS)
 
     override val name = "inventory"
 
@@ -38,8 +40,8 @@ class InventoryPackets(
             },
             PacketRoute(GetBadgesInCodec) { session, _ -> session.client.send(InventoryBadges(session.player)) },
             PacketRoute(GetPetInventoryInCodec) { session, _ -> session.client.send(InventoryPets(session.player)) },
-            PacketRoute(ResetUnseenItemsInCodec) { session, m -> markSeen(session.player, m.category, null) },
-            PacketRoute(ResetUnseenItemIdsInCodec) { session, m -> markSeen(session.player, m.category, m.itemIds) },
+            PacketRoute(ResetUnseenItemsInCodec) { session, m -> markSeen(session, m.category, null) },
+            PacketRoute(ResetUnseenItemIdsInCodec) { session, m -> markSeen(session, m.category, m.itemIds) },
             PacketRoute(PlayerEffectActivatedInCodec) { session, m -> activateEffect(session.player, m.effectId) },
             PacketRoute(PlayerEffectSelectedInCodec) { session, m -> selectEffect(session.player, m.effectId) },
         )
@@ -51,16 +53,19 @@ class InventoryPackets(
 
     /** Chat icons keep their own marks. */
     private fun markSeen(
-        player: Player,
+        session: PacketSession,
         category: Int,
         ids: List<Int>?,
     ) {
         if (category <= 0) return
+        val player = session.player
         val distinct = ids?.distinct()
         if (distinct != null && (distinct.isEmpty() || distinct.size > UnseenItems.MOST_IDS_PER_RESET)) return
         when {
             category == AddRoomItem.UnseenCategory.ICON.number -> {
-                player.iconService.markSeen(player.profile.id, distinct.orEmpty())
+                if (iconSeenCooldown.acquire(session.client)) {
+                    player.iconService.markSeen(player.profile.id, distinct.orEmpty())
+                }
             }
 
             distinct == null -> {
@@ -102,6 +107,7 @@ class InventoryPackets(
 
     private companion object {
         const val FURNI_GAP_MS = 500L
+        const val ICON_SEEN_GAP_MS = 500L
         const val FRAGMENT_SIZE = 1000
     }
 }

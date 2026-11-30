@@ -24,7 +24,7 @@ class RoomVariables(
     private val changes: VariableChanges,
     val internal: InternalVariables,
     private val addons: VariableAddons = VariableAddons.None,
-    private val poster: RoomPoster = RoomPoster.None,
+    poster: RoomPoster = RoomPoster.None,
     val clock: () -> Long = System::currentTimeMillis,
 ) : RoomPart,
     RoomListener {
@@ -45,7 +45,7 @@ class RoomVariables(
     private val valued = ConcurrentHashMap<SharedKey, Boolean>()
 
     val reach =
-        SharedReach(poster) { scope, sourceRoomId, sourceBoxId, changes ->
+        SharedReach(poster, ::heardBack) { scope, sourceRoomId, sourceBoxId, changes ->
             val room = scope.room
             room.furni
                 .all()
@@ -341,7 +341,7 @@ class RoomVariables(
                 writer,
             )
         val inner = PlainVariable(entry, box.id, home, changes, stamp)
-        return if (readOnly) inner else ReferenceVariable(inner, source, poster, this)
+        return if (readOnly) inner else ReferenceVariable(inner, source, this)
     }
 
     private fun echo(
@@ -549,6 +549,16 @@ class RoomVariables(
         on: VariableOn,
         change: VariableChange,
     ) = changes.raise(on, change)
+
+    private fun heardBack(
+        scope: RoomScope,
+        sourceBoxId: Int,
+        told: Collection<VariableChange>,
+    ) {
+        val box = scope.room.furni[sourceBoxId] ?: return
+        val own = definition(scope.room, box) ?: return
+        changes.raiseCharged(VariableOn(scope), told.map { it.copy(variableId = own.id, boxId = box.id) })
+    }
 
     /**
      * A change of the shared variable of [sourceBoxId] in [sourceRoomId], raised in every other loaded room on each of

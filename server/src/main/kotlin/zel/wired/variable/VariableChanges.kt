@@ -52,6 +52,18 @@ class VariableChanges(
      * [LOOP_RUNS] times. The limit counts every run of the stack in the firing, reruns and runs another stack's
      * change started (per stack, not per variable), and the rerun waits until the stack is done.
      */
+    fun raiseCharged(
+        on: VariableOn,
+        told: Collection<VariableChange>,
+    ) {
+        val wired = rooms()
+        if (wired == null) {
+            told.forEach { raise(on, it) }
+        } else if (!wired.isHeldBack(on.scope)) {
+            wired.within(on.scope) { _, _ -> told.forEach { raise(on, it) } }
+        }
+    }
+
     private fun held(
         firing: Firing?,
         stack: WiredStack,

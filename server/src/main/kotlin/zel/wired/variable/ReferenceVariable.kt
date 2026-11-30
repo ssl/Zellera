@@ -1,12 +1,10 @@
 package zel.wired.variable
 
 import zel.wired.firing.HeldValue
-import zel.wired.timing.RoomPoster
 
 class ReferenceVariable(
     private val inner: Variable,
     private val source: SharedToken,
-    private val poster: RoomPoster,
     private val variables: RoomVariables,
 ) : Variable by inner {
     override fun give(
@@ -71,11 +69,7 @@ class ReferenceVariable(
         old: Long?,
         new: Long?,
     ) {
-        poster.post(source.roomId, 0) { scope ->
-            val box = scope.room.furni[source.boxId] ?: return@post
-            val own = variables.definition(scope.room, box) ?: return@post
-            val change = VariableChange(own.id, box.id, holder, ChangeOrigin.ANOTHER_ROOM, type, old, new)
-            variables.raise(VariableOn(scope), change)
-        }
+        val change = VariableChange("", source.boxId, holder, ChangeOrigin.ANOTHER_ROOM, type, old, new)
+        variables.reach.toSource(source.roomId, change)
     }
 }

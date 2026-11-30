@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 class SharedReach(
     private val poster: RoomPoster,
+    private val heardBack: (scope: RoomScope, sourceBoxId: Int, Collection<VariableChange>) -> Unit = { _, _, _ -> },
     private val heard: (scope: RoomScope, sourceRoomId: Int, sourceBoxId: Int, Collection<VariableChange>) -> Unit,
 ) {
     private data class Source(
@@ -17,6 +18,7 @@ class SharedReach(
     private data class Notice(
         val roomId: Int,
         val source: Source,
+        val back: Boolean = false,
     )
 
     private val references = ConcurrentHashMap<Room, ConcurrentHashMap<Int, Source>>()
@@ -54,6 +56,11 @@ class SharedReach(
         reached.forEach { roomId -> notice(Notice(roomId, source), change) }
     }
 
+    fun toSource(
+        sourceRoomId: Int,
+        change: VariableChange,
+    ) = notice(Notice(sourceRoomId, Source(sourceRoomId, change.boxId), back = true), change)
+
     private fun unrefer(
         source: Source,
         room: Room,
@@ -79,7 +86,11 @@ class SharedReach(
         notice: Notice,
     ) {
         val changes = notices.remove(notice)?.values ?: return
-        heard(scope, notice.source.roomId, notice.source.boxId, changes)
+        if (notice.back) {
+            heardBack(scope, notice.source.boxId, changes)
+        } else {
+            heard(scope, notice.source.roomId, notice.source.boxId, changes)
+        }
     }
 
     private fun merged(

@@ -9,6 +9,7 @@ import zel.game.players.subscriptions.Subscription
 import zel.protocol.generated.GetOccupiedTilesInCodec
 import zel.protocol.generated.GetRoomEntryTileInCodec
 import zel.protocol.generated.UpdateFloorPropertiesInCodec
+import zel.protocol.typed.ClientCooldown
 import zel.protocol.typed.PacketPackage
 import zel.protocol.typed.PacketRoute
 import zel.protocol.typed.PacketSession
@@ -18,6 +19,8 @@ import zel.room.map.FloorPlanPlayer
 class FloorPlanPackets(
     editor: FloorPlanEditor,
 ) : PacketPackage {
+    private val saveCooldown = ClientCooldown("floorplan.save", SAVE_GAP_MS)
+
     override val name = "floorplan"
     override val routes =
         listOf(
@@ -28,7 +31,9 @@ class FloorPlanPackets(
                 session.player()?.let { editor.occupiedTiles(it.profile.id) }
             },
             PacketRoute(UpdateFloorPropertiesInCodec) { session, message ->
-                session.player()?.let { editor.save(floorPlanPlayer(it), message.rest) }
+                session.player()?.takeIf { saveCooldown.acquire(session.client) }?.let {
+                    editor.save(floorPlanPlayer(it), message.rest)
+                }
             },
         )
 
@@ -52,5 +57,6 @@ class FloorPlanPackets(
 
     private companion object {
         const val NO_PERMISSION_TEXT = "room.floor_plan.not_allowed"
+        const val SAVE_GAP_MS = 2000L
     }
 }

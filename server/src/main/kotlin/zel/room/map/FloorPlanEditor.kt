@@ -79,9 +79,26 @@ class FloorPlanEditor(
             }
 
             is FloorPlanOutcome.Accepted -> {
-                outcome
+                outcome.takeUnless { it.sameAs(room) }
             }
         }
+    }
+
+    private fun FloorPlanOutcome.Accepted.sameAs(room: Room): Boolean {
+        val floor = room.floor
+        val visuals = room.info.visuals
+        return door == floor.door &&
+            fixedWallHeight == floor.fixedWallHeight &&
+            wallThickness == visuals.wallThickness &&
+            floorThickness == visuals.floorThickness &&
+            grid.width == floor.width &&
+            grid.height == floor.height &&
+            (0 until grid.height).all { y ->
+                (0 until grid.width).all { x ->
+                    val p = Point(x, y)
+                    grid.at(p) == (floor.baseHeight(p) ?: FloorPlan.VOID)
+                }
+            }
     }
 
     private fun inRoomOf(

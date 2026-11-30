@@ -2,6 +2,7 @@ package zel.room.rights
 
 import zel.game.achievements.GameEvents
 import zel.game.permissions.Privilege
+import zel.game.permissions.SecurityLevel
 import zel.game.players.Player
 import zel.protocol.generated.BannedPlayersFromRoomOut
 import zel.protocol.generated.BannedPlayersFromRoomOutCodec
@@ -108,7 +109,8 @@ class Moderation(
         roomId: Int,
         minutes: Int,
     ) {
-        if (minutes !in MUTE_MINUTES || unkickable(targetId)) return
+        val lengths = if (SecurityLevel.ambassador(muter)) AMBASSADOR_MUTE_MINUTES else ROOM_MUTE_MINUTES
+        if (minutes !in lengths || unkickable(targetId)) return
         inRoomOf(muter) { scope, level ->
             if (scope.room.info.id != roomId || !ModerationSetting.mayMute(level, scope.room.info)) return@inRoomOf
             muteInRoom(scope, targetId, minutes)
@@ -236,8 +238,8 @@ class Moderation(
         const val KICKED = 4008
         private const val PERMANENT = -1
 
-        /** The mute lengths in minutes the user menus offer: the room menu's three and the ambassador's. */
-        val MUTE_MINUTES = setOf(2, 5, 10, 15, 60, 1080, 2160, 4320)
+        private val ROOM_MUTE_MINUTES = setOf(2, 5, 10)
+        private val AMBASSADOR_MUTE_MINUTES = setOf(2, 5, 10, 15, 60, 1080, 2160, 4320)
 
         val BAN_LENGTHS =
             mapOf(

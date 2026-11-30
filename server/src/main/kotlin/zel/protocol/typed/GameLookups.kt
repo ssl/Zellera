@@ -12,6 +12,11 @@ import zel.wired.protocol.WiredFormPackets
 import java.sql.SQLException
 import javax.sql.DataSource
 
+private const val MODEL_NAME_LENGTH = 100
+
+private fun modelNameRefusal(value: Any): Boolean? =
+    if (value is String && value.length > MODEL_NAME_LENGTH) false else null
+
 private fun int(check: (Int) -> Boolean?) = AllowedLookup({ _, value -> (value as? Int)?.let(check) ?: true })
 
 private fun text(check: (String) -> Boolean?) = AllowedLookup({ _, value -> (value as? String)?.let(check) ?: true })
@@ -74,7 +79,7 @@ fun gameLookups(
         mapOf(
             // the models live in the database only; room creation refuses an unknown one itself
             "roomModel" to
-                AllowedLookup({ _, _ -> null }, { value ->
+                AllowedLookup({ _, value -> modelNameRefusal(value) }, { value ->
                     value !is String || game.roomListings.modelExists(value) || !anyRow("room_models")
                 }),
             "roomCategory" to

@@ -96,6 +96,11 @@ class BotStore(
             sql.select(INVENTORY_SQL, id).first { it.getInt(1) }
         }
 
+    fun roomOf(id: Int): Int? =
+        log.orFallback("reading the room of bot $id", null) {
+            sql.select(ROOM_OF_SQL, id).first { it.getInt(1) }
+        }
+
     private fun write(
         connection: Connection,
         row: Row,
@@ -136,5 +141,6 @@ class BotStore(
         const val UPDATE_IN_ROOM_SQL = "$UPDATE_SQL AND room_id = ?"
         const val PLACE_SQL = "$UPDATE_SQL AND player_id = ? AND room_id IS NULL"
         const val INVENTORY_SQL = "SELECT player_id FROM bots WHERE id = ? AND room_id IS NULL LIMIT 1"
+        const val ROOM_OF_SQL = "SELECT room_id FROM bots WHERE id = ? AND room_id IS NOT NULL LIMIT 1"
     }
 }

@@ -100,6 +100,11 @@ class PetStore(
             sql.select(INVENTORY_SQL, id).first { it.getInt(1) }
         }
 
+    fun roomOf(id: Int): Int? =
+        log.orFallback("reading the room of pet $id", null) {
+            sql.select(ROOM_OF_SQL, id).first { it.getInt(1) }
+        }
+
     fun save(
         row: Row,
         inRoom: Int,
@@ -383,6 +388,7 @@ class PetStore(
         const val UPDATE_IN_ROOM_SQL = "$UPDATE_SQL AND room_id = ?"
         const val PLACE_SQL = "$UPDATE_SQL AND player_id = ? AND room_id IS NULL"
         const val INVENTORY_SQL = "SELECT player_id FROM pets WHERE id = ? AND room_id IS NULL LIMIT 1"
+        const val ROOM_OF_SQL = "SELECT room_id FROM pets WHERE id = ? AND room_id IS NOT NULL LIMIT 1"
         const val PLANT_SQL =
             "UPDATE pets JOIN monster_plants ON monster_plants.pet_id = pets.id " +
                 "SET pets.born_at = ?, monster_plants.dies_at = ?, monster_plants.is_dead = FALSE " +

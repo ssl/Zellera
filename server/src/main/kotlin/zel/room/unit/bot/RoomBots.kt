@@ -439,7 +439,8 @@ class RoomBots(
             Runnable {
                 if (store.place(row, ownerId)) return@Runnable
                 val keeper = store.inventoryOf(bot.id)
-                inRoom(roomId) { later -> unplace(later, bot, keeper) }
+                val standsIn = if (keeper == null) store.roomOf(bot.id) else null
+                inRoom(roomId) { later -> unplace(later, bot, keeper, standsIn) }
             },
         )
     }
@@ -448,9 +449,26 @@ class RoomBots(
         scope: RoomScope,
         bot: Bot,
         keeper: Int?,
+        standsIn: Int?,
     ) {
         byId(scope, bot.id)?.takeIf { it.bot === bot }?.let { remove(scope, it) }
-        val owner = keeper?.let(host::player) ?: return
+        keeper?.let(host::player)?.let { return toInventory(it, bot) }
+        val owner = host.player(bot.ownerId)
+        if (standsIn == null || standsIn == scope.room.info.id || owner == null) return
+        writes.write(
+            standsIn,
+            Runnable {
+                if (store.inventoryOf(bot.id) == bot.ownerId && host.player(bot.ownerId) === owner) {
+                    toInventory(owner, bot)
+                }
+            },
+        )
+    }
+
+    private fun toInventory(
+        owner: Player,
+        bot: Bot,
+    ) {
         owner.inventory.bots.put(bot)
         val added = BotAddedToInventoryOut(bot.id, bot.name, bot.motto, BotGenderLetter.of(bot), bot.figure, true)
         owner.client?.send(BotAddedToInventoryOutCodec, added)

@@ -22,6 +22,7 @@ class LabelPackets(
     private val forms: RoomBoxForms,
     private val levels: (zel.room.Room) -> Map<Int, Int>,
     private val filterText: (Int, String) -> String,
+    private val muted: (Int) -> Boolean = { false },
 ) : PacketPackage {
     override val name = "wired-label"
     override val routes =
@@ -59,7 +60,7 @@ class LabelPackets(
         text: String,
     ) {
         if (!mayEdit(scope, playerId)) return refuse(scope, playerId, Label.NO_WRITE_RIGHTS)
-        if (Label.ignored(text)) return
+        if (Label.ignored(text) || muted(playerId)) return
         if (Label.tooLong(text)) {
             return refuse(
                 scope,

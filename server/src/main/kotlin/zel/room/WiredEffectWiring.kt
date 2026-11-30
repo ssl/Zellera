@@ -95,6 +95,11 @@ internal class WiredEffectWiring(
         return (services.chat.filter(playerId, text) as? ChatFilterResult.Say)?.text.orEmpty()
     }
 
+    fun muted(playerId: Int): Boolean {
+        val player = services.clients.onlinePlayer(playerId) ?: return false
+        return !player.stats.standing.mayTalk() && !player.hasPermission(Privilege.CHAT_MUTE_IMMUNE)
+    }
+
     private companion object {
         const val WIRED_TELEPORT_KEY = "wired.teleport.duration.ms"
         const val WIRED_NAME_LENGTH_KEY = "wired.bot_name.max.characters"

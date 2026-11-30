@@ -40,6 +40,7 @@ class WiredForms(
     private val clock: () -> Long = System::currentTimeMillis,
     private val afterSave: (RoomScope, RoomFurni) -> Unit = { _, _ -> },
     private val selectionLimit: () -> Int = { BoxForm.FURNI_LIMIT },
+    private val muted: (Int) -> Boolean = { false },
 ) {
     fun open(
         scope: RoomScope,
@@ -72,6 +73,7 @@ class WiredForms(
         val spec = dialogs[code]?.takeIf { it.kind == kind } ?: return
         if (!forms.masks(scope.room).mayModify(level)) return
         if (refusedAsOthersBox(scope, playerId, box)) return
+        if (muted(playerId) && request.text != (forms.settings(scope.room, box) ?: spec.form.fresh).text) return
         val saved = request.copy(saverId = playerId)
         val validation = validations[code] ?: BoxValidation.None
         when (val outcome = SaveChecks.check(scope.room, spec, saved, validation, selectionLimit())) {

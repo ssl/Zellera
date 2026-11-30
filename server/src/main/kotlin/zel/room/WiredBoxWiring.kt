@@ -101,7 +101,7 @@ internal class WiredBoxWiring(
     val levels: (Room) -> Map<Int, Int> = core::levels
     private val use = BoxUse { room, playerId -> levels(room)[playerId] }
     private val environment = AchievementEnvironment(forms)
-    val labels = LabelArea(services.dataSource, core.wiredWriter, forms, levels, effects::filteredText)
+    val labels = LabelArea(services.dataSource, core.wiredWriter, forms, levels, effects::filteredText, effects::muted)
 
     val behaviours: List<Pair<String, FurniBehaviour>> = boxBehaviours() + labels.behaviours
 
@@ -147,6 +147,7 @@ internal class WiredBoxWiring(
                 validations,
                 afterSave = ::saved,
                 selectionLimit = ::selectionLimit,
+                muted = effects::muted,
             ),
             WiredMaskMenu(forms, views),
             levels,

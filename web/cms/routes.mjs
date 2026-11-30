@@ -31,6 +31,7 @@ const NAME_UNFIT = 'That name can not be used. Choose another one.';
 export const LOGIN_CLIENT_LIMIT = Object.freeze([10, 600]);
 const LOGIN_SLOWDOWN = Object.freeze({ failures: 50, windowSec: 600, delayMs: 2000 });
 const AVATAR_LIMIT = Object.freeze([20, 600]);
+const HINT_SECONDS = 24 * 60 * 60;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const banNotice = ({ reason, expires_at: end, own }) => {
@@ -494,8 +495,14 @@ export const createCms = ({
     return bits > 0 ? { challenge: pow.challenge(), bits } : null;
   };
   const checkPlayProof = (req, ticket, proof) => proofOk(req, proof, 'play', () => db.ticketPlayer(ticket));
-  const noteHeadless = (req, ticket, { weight, detail }) => suspect(req, () => db.ticketPlayer(ticket), detail, 'device.headless', weight,
-    async () => settingOn((await db.settings())['security.headless.is_noted'], true));
+  const noteHeadless = (req, ticket, { weight, detail }) => {
+    let playerId = null;
+    suspect(req, () => playerId, detail, 'device.headless', weight, async () => {
+      if (!settingOn((await db.settings())['security.headless.is_noted'], true)) return false;
+      playerId = await db.ticketPlayer(ticket);
+      return weight > 0 || !playerId || !(await db.weightlessSuspicionSince(playerId, 'device.headless', HINT_SECONDS));
+    });
+  };
   // A reload of the game page is a plain GET /play (the page drops its POST from the history): a logged-in player
   // gets a fresh ticket, under the same rules as the site's ticket button; null sends them to /me.
   const freshPlayTicket = async (req) => {

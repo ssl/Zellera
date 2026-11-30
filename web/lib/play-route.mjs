@@ -11,7 +11,7 @@ export const FRAME_HEADERS = Object.freeze({
 const ENV_FLAGS = Object.freeze({ w: 'webdriver', h: 'headless', g: 'software-gl', s: 'zero-size', l: 'no-languages', p: 'no-plugins' });
 export const envFlags = (value) => (/^[a-z]{1,12}$/.test(value ?? '') ? Object.keys(ENV_FLAGS).filter((flag) => value.includes(flag)) : []);
 export const headlessNote = (flags) => (flags.length ? {
-  weight: flags.includes('w') || flags.includes('h') ? 8 : 1, detail: flags.map((flag) => ENV_FLAGS[flag]).join(' '),
+  weight: flags.includes('w') || flags.includes('h') ? 8 : 0, detail: flags.map((flag) => ENV_FLAGS[flag]).join(' '),
 } : null);
 const PRIVATE = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', ...FRAME_HEADERS };
 

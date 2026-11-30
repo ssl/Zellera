@@ -252,6 +252,10 @@ export const addSuspicion = ({ playerId = null, address = '', device = '', kind,
   'INSERT INTO suspicions (player_id, address, device, kind, weight, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())',
   [playerId, String(address).slice(0, 45), String(device).slice(0, 120), kind, weight, String(detail).slice(0, 255)]);
 
+export const weightlessSuspicionSince = async (playerId, kind, seconds) => (await query(
+  'SELECT 1 FROM suspicions WHERE player_id = ? AND kind = ? AND weight = 0 AND created_at >= UNIX_TIMESTAMP() - ? LIMIT 1',
+  [playerId, kind, seconds])).length > 0;
+
 const liveTicket = async () => {
   const honorExpiry = settingOn((await settings())['login.ticket.expires'], true);
   return `login_ticket = ?${honorExpiry ? ' AND (login_ticket_expires_at IS NULL OR login_ticket_expires_at >= UNIX_TIMESTAMP())' : ''}`;

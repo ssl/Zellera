@@ -30,7 +30,7 @@ internal class BotsAndPets(
     inRoom: (Int, (RoomScope) -> Unit) -> Unit,
 ) {
     private val units = services.units
-    val bots = RoomBots(BotStore(services.dataSource), walking, units, heads::heard, writes)
+    val bots = RoomBots(BotStore(services.dataSource), walking, units, heads::heard, inRoom, writes)
     val pets =
         RoomPets(
             PetStore(services.dataSource),

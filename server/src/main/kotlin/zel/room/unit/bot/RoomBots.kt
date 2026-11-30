@@ -48,6 +48,7 @@ class RoomBots(
     private val host: UnitHost,
     /** Listeners' heads turn toward a bot's talk or shout as toward a user's. */
     private val heard: (RoomScope, RoomUnit) -> Unit = { _, _ -> },
+    private val inRoom: (Int, (RoomScope) -> Unit) -> Unit = { _, _ -> },
     private val writes: RoomWrites,
 ) : RoomPart {
     /** Shared by all rooms; a room's entry is only touched under that room's lock. */
@@ -91,7 +92,8 @@ class RoomBots(
         }
         val rows = bots.values.filterNot { isPasserBy(it.bot) }.map { bot -> rowIn(scope, bot) }
         bots.values.forEach { bot -> scope.room.units.remove(bot.unitIndex) }
-        if (rows.isNotEmpty()) writes.write(scope.room.info.id, Runnable { store.saveAll(rows) })
+        val roomId = scope.room.info.id
+        if (rows.isNotEmpty()) writes.write(roomId, Runnable { store.saveAll(rows, roomId) })
     }
 
     fun all(scope: RoomScope): List<Pair<RoomBot, RoomUnit>> =
@@ -168,7 +170,7 @@ class RoomBots(
             BotRemovedFromInventoryOut(bot.id),
         )
         walking.sendNow(scope, listOf(unit))
-        save(scope, placed)
+        entered(scope, placed, playerId)
         room.furni
             .at(tile)
             .topItem()
@@ -240,7 +242,8 @@ class RoomBots(
             return
         }
         remove(scope, placed)
-        writes.write(scope.room.info.id, Runnable { store.save(rowOf(bot, null, null, placed.dance)) })
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { store.save(rowOf(bot, null, null, placed.dance), roomId) })
         receiver ?: return
         receiver.inventory.bots.put(bot)
         val added = BotAddedToInventoryOut(bot.id, bot.name, bot.motto, BotGenderLetter.of(bot), bot.figure, true)
@@ -419,7 +422,38 @@ class RoomBots(
     ) {
         if (isPasserBy(placed.bot)) return
         val row = rowIn(scope, placed)
-        writes.write(scope.room.info.id, Runnable { store.save(row) })
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { store.save(row, roomId) })
+    }
+
+    private fun entered(
+        scope: RoomScope,
+        placed: RoomBot,
+        ownerId: Int,
+    ) {
+        val row = rowIn(scope, placed)
+        val roomId = scope.room.info.id
+        val bot = placed.bot
+        writes.write(
+            roomId,
+            Runnable {
+                if (store.place(row, ownerId)) return@Runnable
+                val keeper = store.inventoryOf(bot.id)
+                inRoom(roomId) { later -> unplace(later, bot, keeper) }
+            },
+        )
+    }
+
+    private fun unplace(
+        scope: RoomScope,
+        bot: Bot,
+        keeper: Int?,
+    ) {
+        byId(scope, bot.id)?.takeIf { it.bot === bot }?.let { remove(scope, it) }
+        val owner = keeper?.let(host::player) ?: return
+        owner.inventory.bots.put(bot)
+        val added = BotAddedToInventoryOut(bot.id, bot.name, bot.motto, BotGenderLetter.of(bot), bot.figure, true)
+        owner.client?.send(BotAddedToInventoryOutCodec, added)
     }
 
     /** The bot on its spot, not where a wired box last moved or turned it. */

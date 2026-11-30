@@ -33,18 +33,18 @@ object BotChatLines {
         connection: Connection,
         bot: Int,
         lines: List<String>,
-        alongside: () -> Unit = {},
-    ) {
+        alongside: () -> Boolean = { true },
+    ): Boolean =
         connection.allOrNothing {
-            alongside()
+            if (!alongside()) return@allOrNothing null
             connection.write(CLEAR) { int(bot) }
             connection.writeEach(ADD, pack(lines).withIndex()) { (position, line) ->
                 int(bot)
                 int(position)
                 string(line)
             }
-        }
-    }
+            true
+        } ?: false
 
     @Throws(SQLException::class)
     fun copyLines(

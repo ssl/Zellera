@@ -2,6 +2,7 @@ package zel.room.unit.bot
 
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import zel.db.Params
 import zel.db.Sql
 import zel.db.orFallback
 import zel.db.write
@@ -9,6 +10,7 @@ import zel.game.bots.Bot
 import zel.game.bots.BotChatLines
 import zel.game.bots.Bots
 import zel.room.map.Point
+import java.sql.Connection
 import java.sql.ResultSet
 import javax.sql.DataSource
 
@@ -65,35 +67,61 @@ class BotStore(
                 }.filterNotNull()
         }
 
-    fun save(row: Row) = saveAll(listOf(row))
+    fun place(
+        row: Row,
+        ownerId: Int,
+    ): Boolean =
+        log.orFallback("placing bot ${row.id}", false) {
+            dataSource.connection.use { connection -> write(connection, row, PLACE_SQL) { int(ownerId) } }
+        }
 
-    fun saveAll(rows: List<Row>) {
+    fun save(
+        row: Row,
+        inRoom: Int,
+    ) = saveAll(listOf(row), inRoom)
+
+    fun saveAll(
+        rows: List<Row>,
+        inRoom: Int,
+    ) {
         log.orFallback("saving bots ${rows.map(Row::id)}", Unit) {
             dataSource.connection.use { connection ->
-                rows.forEach { row ->
-                    BotChatLines.rewrite(connection, row.id, row.chatLines) {
-                        connection.write(UPDATE_SQL) {
-                            intOrNull(row.roomId)
-                            int(row.x)
-                            int(row.y)
-                            double(row.z)
-                            int(row.direction)
-                            int(row.dance)
-                            string(row.name)
-                            string(row.motto)
-                            string(row.figure)
-                            string(row.gender)
-                            boolean(row.walks)
-                            boolean(row.chatAuto)
-                            boolean(row.chatRandom)
-                            int(row.chatDelay)
-                            int(row.id)
-                        }
-                    }
-                }
+                rows.forEach { row -> write(connection, row, UPDATE_IN_ROOM_SQL) { int(inRoom) } }
             }
         }
     }
+
+    fun inventoryOf(id: Int): Int? =
+        log.orFallback("reading where bot $id is", null) {
+            sql.select(INVENTORY_SQL, id).first { it.getInt(1) }
+        }
+
+    private fun write(
+        connection: Connection,
+        row: Row,
+        update: String,
+        condition: Params.() -> Unit,
+    ): Boolean =
+        BotChatLines.rewrite(connection, row.id, row.chatLines) {
+            connection.write(update) {
+                intOrNull(row.roomId)
+                int(row.x)
+                int(row.y)
+                double(row.z)
+                int(row.direction)
+                int(row.dance)
+                string(row.name)
+                string(row.motto)
+                string(row.figure)
+                string(row.gender)
+                boolean(row.walks)
+                boolean(row.chatAuto)
+                boolean(row.chatRandom)
+                int(row.chatDelay)
+                int(row.id)
+                condition()
+            } == 1
+        }
 
     private companion object {
         val log: Logger = LoggerFactory.getLogger(BotStore::class.java)
@@ -105,5 +133,8 @@ class BotStore(
             "UPDATE bots SET room_id = ?, x = ?, y = ?, z = ROUND(?, 1), direction = ?, dance = ?, " +
                 "name = ?, motto = ?, figure = ?, gender = ?, " +
                 "roams = ?, chat_auto = ?, chat_random = ?, chat_delay_seconds = ? WHERE id = ?"
+        const val UPDATE_IN_ROOM_SQL = "$UPDATE_SQL AND room_id = ?"
+        const val PLACE_SQL = "$UPDATE_SQL AND player_id = ? AND room_id IS NULL"
+        const val INVENTORY_SQL = "SELECT player_id FROM bots WHERE id = ? AND room_id IS NULL LIMIT 1"
     }
 }

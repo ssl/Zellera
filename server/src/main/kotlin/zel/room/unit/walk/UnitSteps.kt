@@ -81,6 +81,9 @@ class UnitSteps(
             settles -> postures.settle(scope, unit, walk)
             else -> postures.keep(scope, unit, walk)
         }
+        if (walk.sentOut && walk.leaveAt == null && !unit.isWalking && !unit.showsStatus(UnitStatus.MOVE)) {
+            walk.leaveAt = scope.now() + LEAVE_DELAY_MILLIS
+        }
         if (horse != null && !unit.isWalking) keepUnder(unit, horse)
     }
 

@@ -97,6 +97,7 @@ class Postures(
         walk: UnitWalk,
         posture: Int,
     ): Boolean {
+        if (walk.sentOut) return false
         hooks.active(scope, unit)
         if (unit.isWalking) stop(unit, walk)
         return when (posture) {

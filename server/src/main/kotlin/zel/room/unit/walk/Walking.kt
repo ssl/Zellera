@@ -77,8 +77,8 @@ class Walking(
         goal: Point,
         byWired: Boolean = false,
     ): PathResult {
-        if (unit.kind !is UnitKind.Player && !hooks.mayWalk(unit)) return PathResult.GoalRefused
         val walk = walk(scope, unit)
+        if (walk.sentOut || (unit.kind !is UnitKind.Player && !hooks.mayWalk(unit))) return PathResult.GoalRefused
         val result = requests.walkTo(scope, unit, walk, goal)
         if (byWired && result is PathResult.Found) walk.wiredWalk = unit.isWalking
         return result

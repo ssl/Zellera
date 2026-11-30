@@ -17,15 +17,15 @@ class JdbcLinkNetworks(
     private val cache = ConcurrentHashMap<Int, Cached>()
     private val refreshing = ConcurrentHashMap.newKeySet<Int>()
 
-    override fun members(linkId: Int): List<LinkMember> {
+    override fun members(rowId: Int): List<LinkMember> {
         val now = clock()
-        val known = cache[linkId] ?: return query(linkId).also { cache[linkId] = Cached(now, it) }
-        if (now - known.at >= CACHE_MILLIS && refreshing.add(linkId)) {
+        val known = cache[rowId] ?: return query(rowId).also { cache[rowId] = Cached(now, it) }
+        if (now - known.at >= CACHE_MILLIS && refreshing.add(rowId)) {
             background {
                 try {
-                    cache[linkId] = Cached(clock(), query(linkId))
+                    cache[rowId] = Cached(clock(), query(rowId))
                 } finally {
-                    refreshing.remove(linkId)
+                    refreshing.remove(rowId)
                 }
             }
         }
@@ -33,16 +33,21 @@ class JdbcLinkNetworks(
     }
 
     /** After a network edit the next send reads it again. */
-    fun forget(links: Collection<Int>) {
-        val gone = links.toSet()
-        cache.entries.removeIf { (id, known) -> id in gone || known.members.any { it.linkId in gone } }
+    fun forget(rows: Collection<Int>) {
+        val gone = rows.toSet()
+        cache.entries.removeIf { (id, known) -> id in gone || known.members.any { it.rowId in gone } }
     }
 
     /** The Link itself is always among them, network or not, so one that hears its own room keeps hearing it. */
-    private fun query(linkId: Int): List<LinkMember> =
+    private fun query(rowId: Int): List<LinkMember> =
         dataSource.connection.use { c ->
-            c.rows(SQL, { int(BuildPassRowIds.rowOf(c, linkId)) }) {
-                LinkMember(it.getInt("link_id"), it.getInt("room_id"), it.getBoolean("hears_own_room"))
+            c.rows(SQL, { int(rowId) }) {
+                LinkMember(
+                    it.getInt("link_id"),
+                    it.getInt("room_id"),
+                    it.getBoolean("hears_own_room"),
+                    it.getInt("row_id"),
+                )
             }
         }
 
@@ -54,7 +59,7 @@ class JdbcLinkNetworks(
     private companion object {
         const val CACHE_MILLIS = 1_000L
         const val SQL =
-            "SELECT ${BuildPassRowIds.CLIENT_FACING} AS link_id, i.room_id, f.hears_own_room " +
+            "SELECT ${BuildPassRowIds.CLIENT_FACING} AS link_id, i.room_id, f.hears_own_room, i.id AS row_id " +
                 "FROM wired_link_members s " +
                 "JOIN wired_link_members f ON (f.network_id = s.network_id OR f.furni_id = s.furni_id) " +
                 "JOIN furni i ON i.id = f.furni_id " +

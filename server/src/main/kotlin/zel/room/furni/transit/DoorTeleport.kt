@@ -27,13 +27,13 @@ class DoorTeleport(
 
     override fun stuff(furni: RoomFurni): StuffData = SpecialStuff.legacy(furni, furni.state.ifEmpty { Rides.CLOSED })
 
-    override fun extra(furni: RoomFurni): Int = data.shownTarget(furni.id)
+    override fun extra(furni: RoomFurni): Int = data.shownTarget(furni.rowId)
 
     override fun onPickedUp(
         scope: RoomScope,
         furni: RoomFurni,
     ) {
         furni.state = Rides.CLOSED
-        data.forgetTargets(listOf(furni.id))
+        data.forgetTargets(listOf(furni.rowId))
     }
 }

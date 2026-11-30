@@ -37,7 +37,7 @@ class WebApiBoxes(
         val box = scope.room.furni[boxId] ?: return
         if (Interactions.of(box.definition) != AddonCodes.WEB_API || box.ownerId != playerId) return
         val key = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(KEY_BYTES).also(random::nextBytes))
-        pending[Slot(boxId, kind(isRead))] = Waiting(scope.room.info.id, key)
+        pending[Slot(box.rowId, kind(isRead))] = Waiting(scope.room.info.id, key)
         scope.out.send(
             Lane.Now,
             Audience.Player(playerId),
@@ -49,8 +49,8 @@ class WebApiBoxes(
     private fun kind(isRead: Boolean) = if (isRead) READ else WRITE
 
     fun opened(box: RoomFurni): String {
-        forget(box.id)
-        val keys = store.keys(box.id)
+        forget(box.rowId)
+        val keys = store.keys(box.rowId)
         if (keys.isEmpty()) return ""
         return "${shown(keys[READ])}\t${shown(keys[WRITE])}"
     }
@@ -69,10 +69,10 @@ class WebApiBoxes(
         text: String,
     ): Boolean {
         val rows = text.split('\t')
-        val saved = store.keys(box.id)
+        val saved = store.keys(box.rowId)
         val decided =
             listOf(READ, WRITE).withIndex().associate { (index, kind) ->
-                kind to decide(rows.getOrElse(index) { "" }, saved[kind], pending[Slot(box.id, kind)]?.key)
+                kind to decide(rows.getOrElse(index) { "" }, saved[kind], pending[Slot(box.rowId, kind)]?.key)
             }
         if (decided.values.any { it == Decision.Refused }) return false
         decided.forEach { (kind, decision) -> carryOut(room, box, kind, decision, saved[kind]) }
@@ -103,20 +103,20 @@ class WebApiBoxes(
         decision: Decision,
         saved: StoredApiKey?,
     ) {
-        if (decision == Decision.Clear && saved != null) store.delete(box.id, kind)
+        if (decision == Decision.Clear && saved != null) store.delete(box.rowId, kind)
         if (decision is Decision.Save) {
-            store.save(box.id, kind, room.info.id, box.ownerId, stored(decision.key), clock())
-            pending.remove(Slot(box.id, kind))
+            store.save(box.rowId, kind, room.info.id, box.ownerId, stored(decision.key), clock())
+            pending.remove(Slot(box.rowId, kind))
         }
     }
 
     private fun stored(key: String) = StoredApiKey(sha256(key), key.take(HINT), seal(key))
 
-    fun hasWriteKey(box: RoomFurni): Boolean = store.keys(box.id).containsKey(WRITE)
+    fun hasWriteKey(box: RoomFurni): Boolean = store.keys(box.rowId).containsKey(WRITE)
 
     fun pickedUp(box: RoomFurni) {
-        forget(box.id)
-        store.deleteAll(box.id)
+        forget(box.rowId)
+        store.deleteAll(box.rowId)
     }
 
     override fun unload(scope: RoomScope) {
@@ -124,8 +124,8 @@ class WebApiBoxes(
         pending.values.removeIf { it.roomId == roomId }
     }
 
-    private fun forget(boxId: Int) {
-        pending.keys.removeIf { it.boxId == boxId }
+    private fun forget(rowId: Int) {
+        pending.keys.removeIf { it.rowId == rowId }
     }
 
     private fun seal(key: String): ByteArray? {
@@ -150,7 +150,7 @@ class WebApiBoxes(
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.US_ASCII))
 
     private data class Slot(
-        val boxId: Int,
+        val rowId: Int,
         val kind: String,
     )
 

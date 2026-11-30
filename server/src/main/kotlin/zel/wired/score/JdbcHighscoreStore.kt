@@ -5,7 +5,6 @@ import zel.db.insertForId
 import zel.db.rows
 import zel.db.write
 import zel.db.writeEach
-import zel.room.furni.buildpass.BuildPassRowIds
 import zel.wired.store.inOneTransaction
 import javax.sql.DataSource
 
@@ -19,9 +18,8 @@ class JdbcHighscoreStore(
         since: Int,
     ): List<ScoreEntry> =
         dataSource.connection.use { c ->
-            val row = BuildPassRowIds.rowOf(c, boardId)
             c.rows(ENTRIES, {
-                int(row)
+                int(boardId)
                 int(since)
             }) { rs ->
                 ScoreEntry(
@@ -43,12 +41,11 @@ class JdbcHighscoreStore(
         boardId: Int,
         entries: List<ScoreEntry>,
     ) = dataSource.inOneTransaction { c ->
-        val rowId = BuildPassRowIds.rowOf(c, boardId)
         entries.forEach { entry ->
             val entryId =
                 checkNotNull(
                     c.insertForId(ADD) {
-                        int(rowId)
+                        int(boardId)
                         int(entry.score)
                         boolean(entry.win)
                         int(entry.timestamp)
@@ -69,14 +66,14 @@ class JdbcHighscoreStore(
     ) {
         dataSource.connection.use { c ->
             c.write(DROP_BEFORE) {
-                int(BuildPassRowIds.rowOf(c, boardId))
+                int(boardId)
                 int(since)
             }
         }
     }
 
     override fun clear(boardId: Int) {
-        dataSource.connection.use { c -> c.write(CLEAR) { int(BuildPassRowIds.rowOf(c, boardId)) } }
+        dataSource.connection.use { c -> c.write(CLEAR) { int(boardId) } }
     }
 
     override fun names(ids: Collection<Int>): Map<Int, String> {

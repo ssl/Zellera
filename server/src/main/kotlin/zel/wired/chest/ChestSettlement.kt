@@ -21,7 +21,7 @@ class ChestSettlement(
     }
 
     data class Change(
-        val chestId: Int,
+        val rowId: Int,
         val record: ChestRecord,
         val deposited: List<StoredFurni>,
         val withdrawn: List<StoredFurni>,

@@ -66,7 +66,7 @@ class JdbcLinkStore(
         }
 
     override fun setup(linkId: Int): LinkSetup =
-        sql.select(MEMBER, linkId, linkId).first { row ->
+        sql.select(MEMBER, linkId).first { row ->
             LinkSetup(row.intOrNull("network_id"), row.getBoolean("hears_own_room"))
         } ?: LinkSetup.NONE
 
@@ -74,11 +74,11 @@ class JdbcLinkStore(
         linkId: Int,
         setup: LinkSetup,
     ) {
-        sql.write(UPSERT_MEMBER, setup.networkId, setup.hearsOwnRoom, linkId, linkId)
+        sql.write(UPSERT_MEMBER, setup.networkId, setup.hearsOwnRoom, linkId)
     }
 
     override fun disconnect(linkId: Int) {
-        sql.write(DELETE_MEMBER, linkId, linkId)
+        sql.write(DELETE_MEMBER, linkId)
     }
 
     private data class MemberRow(
@@ -99,14 +99,10 @@ class JdbcLinkStore(
         }
 
     private companion object {
-        const val LINK_ROW = "COALESCE((SELECT furni_id FROM build_pass_furni WHERE client_id = ?), ?)"
-
         const val NETWORKS =
-            "SELECT n.id, n.name, IF(i.id IS NULL, NULL, ${BuildPassRowIds.CLIENT_FACING}) AS link_id " +
-                "FROM wired_link_networks n " +
+            "SELECT n.id, n.name, i.id AS link_id FROM wired_link_networks n " +
                 "LEFT JOIN wired_link_members f ON f.network_id = n.id " +
-                "LEFT JOIN furni i ON i.id = f.furni_id AND i.room_id IS NOT NULL " +
-                "${BuildPassRowIds.JOIN}"
+                "LEFT JOIN furni i ON i.id = f.furni_id AND i.room_id IS NOT NULL"
         const val ALL_OWNED = "$NETWORKS WHERE n.player_id = ? ORDER BY n.id, i.id"
         const val ONE_OWNED = "$NETWORKS WHERE n.id = ? AND n.player_id = ? ORDER BY i.id"
         const val COUNT_OWNED = "SELECT COUNT(*) FROM wired_link_networks WHERE player_id = ?"
@@ -119,10 +115,10 @@ class JdbcLinkStore(
                 "JOIN furni i ON i.id = f.furni_id JOIN rooms r ON r.id = i.room_id " +
                 "${BuildPassRowIds.JOIN} " +
                 "WHERE f.network_id = ? ORDER BY i.room_id, f.furni_id"
-        const val MEMBER = "SELECT network_id, hears_own_room FROM wired_link_members WHERE furni_id = $LINK_ROW"
+        const val MEMBER = "SELECT network_id, hears_own_room FROM wired_link_members WHERE furni_id = ?"
         const val UPSERT_MEMBER =
-            "INSERT INTO wired_link_members (network_id, hears_own_room, furni_id) SELECT ?, ?, $LINK_ROW " +
+            "INSERT INTO wired_link_members (network_id, hears_own_room, furni_id) VALUES (?, ?, ?) " +
                 "ON DUPLICATE KEY UPDATE network_id = VALUES(network_id), hears_own_room = VALUES(hears_own_room)"
-        const val DELETE_MEMBER = "DELETE FROM wired_link_members WHERE furni_id = $LINK_ROW"
+        const val DELETE_MEMBER = "DELETE FROM wired_link_members WHERE furni_id = ?"
     }
 }

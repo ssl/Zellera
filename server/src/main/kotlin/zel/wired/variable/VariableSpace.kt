@@ -17,6 +17,12 @@ class VariableSpace(
 
     val flights = HashMap<Int, ProjectileFlights.Flight>()
 
+    fun furniGone(furniId: Int) {
+        val holder = Holder.Furni(furniId)
+        homes.values.forEach { it.values.remove(holder) }
+        internalFlags.values.forEach { it.remove(holder) }
+    }
+
     fun loaded(
         boxId: Int,
         target: Int,

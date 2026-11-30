@@ -129,7 +129,8 @@ class RoomBoxForms(
     ) {
         val id = box.id
         val row = forms.boxes[id] ?: return
-        val save = Runnable { store.saveBox(id, row) }
+        val rowId = box.rowId
+        val save = Runnable { store.saveBox(rowId, row) }
         if (readElsewhere(box)) writer.write(forms.roomId, save) else writer.writeLatest(forms.roomId, BoxRow(id), save)
     }
 

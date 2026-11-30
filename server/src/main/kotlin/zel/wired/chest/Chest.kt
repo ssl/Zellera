@@ -3,6 +3,7 @@ package zel.wired.chest
 class Chest(
     val id: Int,
     val type: ChestType,
+    val rowId: Int = id,
 ) {
     var preferences = ChestPreferences()
     var notifications = ChestNotifications()

@@ -73,14 +73,14 @@ class LinkPackets(
             room.furni
                 .all()
                 .filter { Interactions.of(it.definition) == LinkMessages.LINK }
-                .map { it.id }
-                .toSet()
-        return LinkPlace(playerId, room.info.id, furniId, furni != null, furni?.ownerId == playerId, links)
+                .associate { it.rowId to it.id }
+        val rowId = furni?.rowId ?: furniId
+        return LinkPlace(playerId, room.info.id, furniId, furni != null, furni?.ownerId == playerId, links, rowId)
     }
 
     private fun nowhere(
         playerId: Int,
         roomId: Int,
         furniId: Int,
-    ) = LinkPlace(playerId, roomId, furniId, isLink = false, owned = false, roomLinks = emptySet())
+    ) = LinkPlace(playerId, roomId, furniId, isLink = false, owned = false, roomLinks = emptyMap())
 }

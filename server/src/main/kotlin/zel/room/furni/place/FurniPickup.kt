@@ -33,7 +33,10 @@ class FurniPickup(
     private val inRoom: (Int, (RoomScope) -> Unit) -> Unit = { _, _ -> },
     private val left: (RoomScope, RoomFurni) -> Unit = { _, _ -> },
 ) {
-    fun before(furniId: Int): BuildPassPickup? = buildPass.before(furniId)
+    fun before(
+        roomId: Int,
+        furniId: Int,
+    ): BuildPassPickup? = buildPass.before(roomId, furniId)
 
     fun pickup(
         scope: RoomScope,
@@ -127,7 +130,7 @@ class FurniPickup(
     ) = writes.write(
         roomId,
         Runnable {
-            val befores = furniIds.mapNotNull(::before)
+            val befores = furniIds.mapNotNull { before(roomId, it) }
             if (befores.isNotEmpty()) inRoom(roomId) { scope -> buildPass.swept(scope, befores) }
         },
     )

@@ -5,7 +5,6 @@ import zel.db.first
 import zel.db.rows
 import zel.db.write
 import zel.room.furni.buildpass.BuildPassRowIds
-import zel.wired.chest.ChestRows.ROW_ID
 import zel.wired.chest.ChestRows.tiny
 import java.sql.Connection
 import java.sql.ResultSet
@@ -30,12 +29,8 @@ internal class JdbcChestRecords(
 
     fun of(furniId: Int): ChestRecord? =
         dataSource.connection.use { c ->
-            val clientId: Params.() -> Unit = {
-                int(furniId)
-                int(furniId)
-            }
-            val furni = c.rows(ONE_FURNI, clientId, ::furni)
-            c.first(ONE_CHEST, clientId) { record(it, furni) }
+            val furni = c.rows(ONE_FURNI, { int(furniId) }, ::furni)
+            c.first(ONE_CHEST, { int(furniId) }) { record(it, furni) }
         }
 
     private fun record(
@@ -93,15 +88,14 @@ internal class JdbcChestRecords(
         furniId: Int,
         chest: ChestRecord,
     ) {
-        val rowId = BuildPassRowIds.rowOf(c, furniId)
-        c.write(SAVE_CHEST) { chest(rowId, chest) }
+        c.write(SAVE_CHEST) { chest(furniId, chest) }
     }
 
     fun move(
         c: Connection,
         change: ChestSettlement.Change,
     ) {
-        val rowId = BuildPassRowIds.rowOf(c, change.chestId)
+        val rowId = change.rowId
         c.write(CREATE_CHEST) { chest(rowId, change.record) }
         change.deposited.forEach { furni ->
             val stored =
@@ -120,7 +114,7 @@ internal class JdbcChestRecords(
                     int(furni.furniId)
                     int(rowId)
                 }
-            one(stored) { "chest ${change.chestId} took no furni ${furni.slotId}" }
+            one(stored) { "chest $rowId took no furni ${furni.slotId}" }
         }
         change.withdrawn.forEach { furni ->
             val taken =
@@ -129,7 +123,7 @@ internal class JdbcChestRecords(
                     int(furni.slotId)
                     int(furni.furniId)
                 }
-            one(taken) { "chest ${change.chestId} no longer holds furni ${furni.slotId}" }
+            one(taken) { "chest $rowId no longer holds furni ${furni.slotId}" }
         }
         if (change.creditsIn == 0 && change.creditsOut == 0) return
         val net = change.creditsIn - change.creditsOut
@@ -139,7 +133,7 @@ internal class JdbcChestRecords(
                 int(rowId)
                 int(net)
             }
-        one(moved) { "chest ${change.chestId} no longer holds ${change.creditsOut} credits" }
+        one(moved) { "chest $rowId no longer holds ${change.creditsOut} credits" }
     }
 
     private fun one(
@@ -192,9 +186,9 @@ internal class JdbcChestRecords(
             "SELECT ${BuildPassRowIds.CLIENT_FACING} AS id, $FURNI_COLUMNS FROM wired_chest_furni f " +
                 "JOIN furni i ON i.id = f.chest_id ${BuildPassRowIds.JOIN} WHERE i.room_id = ? " +
                 "ORDER BY f.chest_id, f.slot_id"
-        const val ONE_CHEST = "SELECT $CHEST_COLUMNS FROM wired_chests c WHERE c.furni_id = $ROW_ID"
+        const val ONE_CHEST = "SELECT $CHEST_COLUMNS FROM wired_chests c WHERE c.furni_id = ?"
         const val ONE_FURNI =
-            "SELECT $FURNI_COLUMNS FROM wired_chest_furni f WHERE f.chest_id = $ROW_ID ORDER BY f.slot_id"
+            "SELECT $FURNI_COLUMNS FROM wired_chest_furni f WHERE f.chest_id = ? ORDER BY f.slot_id"
         const val INSERT_CHEST =
             "INSERT INTO wired_chests (furni_id, name, description, capacity, capacity_max, appearance, " +
                 "preview_mode, preview_amount, placed, access_open, access_donate, locked, auto_lock, wired_enabled, " +

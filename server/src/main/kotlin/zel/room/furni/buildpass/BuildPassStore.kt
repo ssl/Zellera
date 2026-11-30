@@ -3,7 +3,10 @@ package zel.room.furni.buildpass
 interface BuildPassStore {
     fun account(playerId: Int): BuildPassAccount
 
-    fun tracked(clientId: Int): BuildPassTracked?
+    fun tracked(
+        roomId: Int,
+        clientId: Int,
+    ): BuildPassTracked?
 
     fun groupAdmins(groupId: Int): List<Int>
 

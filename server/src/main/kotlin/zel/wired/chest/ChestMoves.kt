@@ -56,7 +56,7 @@ class ChestMoves(
                 paid.toList(),
                 deltas.values.map {
                     ChestSettlement.Change(
-                        it.chest.id,
+                        it.chest.rowId,
                         ChestRecord.of(it.chest, emptyList()),
                         it.deposited.toList(),
                         it.withdrawn.toList(),

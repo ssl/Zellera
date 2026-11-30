@@ -102,9 +102,8 @@ class JdbcWiredStore(
         furniId: Int,
         box: StoredBox,
     ) = dataSource.inOneTransaction { c ->
-        val rowId = BuildPassRowIds.rowOf(c, furniId)
-        writeForm(c, rowId, box.settings, box.isFresh)
-        writeExtras(c, rowId, box.extras)
+        writeForm(c, furniId, box.settings, box.isFresh)
+        writeExtras(c, furniId, box.extras)
     }
 
     private fun writeForm(
@@ -141,9 +140,9 @@ class JdbcWiredStore(
             value(snapshot?.z)
             value(snapshot?.direction)
             string(snapshot?.wall)
+            int(id)
+            int(id)
             int(rowId)
-            int(id)
-            int(id)
         }
     }
 
@@ -214,8 +213,9 @@ class JdbcWiredStore(
         const val SAVE_PICK =
             "INSERT INTO wired_box_picks (box_id, list, position, saved_state, saved_x, saved_y, saved_z, " +
                 "saved_direction, saved_wall_position, furni_id) SELECT b.furni_id, ?, ?, ?, ?, ?, ?, ?, ?, f.id " +
-                "FROM wired_boxes b JOIN furni f WHERE b.furni_id = ? " +
-                "AND f.id = COALESCE((SELECT furni_id FROM build_pass_furni WHERE client_id = ?), ?)"
+                "FROM wired_boxes b JOIN furni bi ON bi.id = b.furni_id " +
+                "LEFT JOIN build_pass_furni bp ON bp.room_id = bi.room_id AND bp.client_id = ? " +
+                "JOIN furni f ON f.id = COALESCE(bp.furni_id, ?) WHERE b.furni_id = ?"
         const val SAVE_EXTRAS = "UPDATE wired_boxes SET extras = ? WHERE furni_id = ?"
         const val MASKS = "SELECT readers, editors, clock_zone FROM wired_room_settings WHERE room_id = ?"
         const val SAVE_MASKS =

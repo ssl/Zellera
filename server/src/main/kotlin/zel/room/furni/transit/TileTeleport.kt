@@ -41,5 +41,5 @@ class TileTeleport(
         rides.useTile(scope, rooms.of(scope.room), furni, unit)
     }
 
-    override fun extra(furni: RoomFurni): Int = data.shownTarget(furni.id)
+    override fun extra(furni: RoomFurni): Int = data.shownTarget(furni.rowId)
 }

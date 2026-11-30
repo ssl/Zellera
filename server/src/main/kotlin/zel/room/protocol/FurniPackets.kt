@@ -55,8 +55,12 @@ class FurniPackets(
                 inRoom(session) { scope, who -> moving.moveWall(scope, who, m.itemId, m.wallPosition) }
             },
             PacketRoute(PickupObjectInCodec) { session, m ->
-                val before = pickup.before(m.itemId)
-                inRoom(session) { scope, who -> pickup.pickup(scope, who, m.category, m.itemId, m.confirmed, before) }
+                val roomId = session.client.player?.let { registry.roomOf(it.profile.id) } ?: return@PacketRoute
+                val before = pickup.before(roomId, m.itemId)
+                inRoom(session) { scope, who ->
+                    val here = before?.takeIf { scope.room.info.id == roomId }
+                    pickup.pickup(scope, who, m.category, m.itemId, m.confirmed, here)
+                }
             },
             PacketRoute(CustomStackingHeightCodec) { session, m ->
                 inRoom(session) { scope, who -> helpers.slider(scope, who, m.furniId, m.hundredths, m.multiWalk) }

@@ -27,17 +27,17 @@ class ChestContracts(
     override fun unload(scope: RoomScope) {
         scope.room.furni
             .all()
-            .forEach { byId.remove(it.id) }
+            .forEach { byId.remove(it.rowId) }
     }
 
     /** Called when a contract enters a room, so its row is known before anything writes over it. */
     fun placed(furni: RoomFurni) {
         val kind = ContractKind.fromCode(Interactions.of(furni.definition)) ?: return
-        read(furni, kind, store.contract(furni.id))
+        read(furni, kind, store.contract(furni.rowId))
     }
 
     fun pickedUp(furni: RoomFurni) {
-        byId.remove(furni.id)
+        byId.remove(furni.rowId)
     }
 
     private fun read(
@@ -45,7 +45,7 @@ class ChestContracts(
         kind: ContractKind,
         record: ContractRecord?,
     ) {
-        byId[furni.id] = record?.toContract(kind, types) ?: Contract(kind)
+        byId[furni.rowId] = record?.toContract(kind, types) ?: Contract(kind)
     }
 
     fun of(
@@ -60,7 +60,9 @@ class ChestContracts(
 
             else -> {
                 ContractKind.fromCode(code)?.let { kind ->
-                    byId.getOrPut(furni.id) { store.contract(furni.id)?.toContract(kind, types) ?: Contract(kind) }
+                    byId.getOrPut(furni.rowId) {
+                        store.contract(furni.rowId)?.toContract(kind, types) ?: Contract(kind)
+                    }
                 }
             }
         }
@@ -86,9 +88,9 @@ class ChestContracts(
         furni: RoomFurni,
         contract: Contract,
     ) {
-        byId[furni.id] = contract
+        byId[furni.rowId] = contract
         val record = ContractRecord.of(contract, types)
-        val id = furni.id
+        val id = furni.rowId
         writer.write(room.info.id, Runnable { store.saveContract(id, record) })
     }
 }

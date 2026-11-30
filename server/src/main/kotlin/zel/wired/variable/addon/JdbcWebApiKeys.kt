@@ -2,7 +2,6 @@ package zel.wired.variable.addon
 
 import zel.db.rows
 import zel.db.write
-import zel.room.furni.buildpass.BuildPassRowIds
 import javax.sql.DataSource
 
 class JdbcWebApiKeys(
@@ -10,9 +9,8 @@ class JdbcWebApiKeys(
 ) : WebApiKeyStore {
     override fun keys(boxId: Int): Map<String, StoredApiKey> =
         dataSource.connection.use { c ->
-            val row = BuildPassRowIds.rowOf(c, boxId)
             c
-                .rows(READ, { int(row) }) {
+                .rows(READ, { int(boxId) }) {
                     it.getString("kind") to
                         StoredApiKey(it.getBytes("key_hash"), it.getString("key_hint"), it.getBytes("key_sealed"))
                 }.toMap()
@@ -27,13 +25,12 @@ class JdbcWebApiKeys(
         createdAt: Long,
     ) {
         dataSource.connection.use { c ->
-            val row = BuildPassRowIds.rowOf(c, boxId)
             c.write(SAVE) {
-                int(row)
+                int(boxId)
                 string(kind)
                 int(roomId)
                 int(userId)
-                int(row)
+                int(boxId)
                 value(key.hash)
                 string(key.hint)
                 value(key.sealed)
@@ -47,9 +44,8 @@ class JdbcWebApiKeys(
         kind: String,
     ) {
         dataSource.connection.use { c ->
-            val row = BuildPassRowIds.rowOf(c, boxId)
             c.write("DELETE FROM wired_api_keys WHERE box_id = ? AND kind = ?") {
-                int(row)
+                int(boxId)
                 string(kind)
             }
         }
@@ -57,8 +53,7 @@ class JdbcWebApiKeys(
 
     override fun deleteAll(boxId: Int) {
         dataSource.connection.use { c ->
-            val row = BuildPassRowIds.rowOf(c, boxId)
-            c.write("DELETE FROM wired_api_keys WHERE box_id = ?") { int(row) }
+            c.write("DELETE FROM wired_api_keys WHERE box_id = ?") { int(boxId) }
         }
     }
 

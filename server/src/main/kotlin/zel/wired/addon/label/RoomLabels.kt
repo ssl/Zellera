@@ -4,6 +4,7 @@ import zel.game.items.Item
 import zel.room.Room
 import zel.room.RoomPart
 import zel.room.RoomScope
+import zel.room.furni.RoomFurni
 import zel.room.furni.place.Interactions
 import zel.wired.store.WiredWriter
 import java.util.concurrent.ConcurrentHashMap
@@ -19,8 +20,12 @@ class RoomLabels(
             room.furni
                 .all()
                 .filter { isLabel(it.definition) }
-                .map { it.id }
-        rooms[room] = store.load(ids).toMutableMap()
+                .associate { it.rowId to it.id }
+        rooms[room] =
+            store
+                .load(ids.keys)
+                .mapKeys { (rowId, _) -> ids.getValue(rowId) }
+                .toMutableMap()
     }
 
     override fun unload(scope: RoomScope) {
@@ -41,11 +46,12 @@ class RoomLabels(
 
     fun set(
         room: Room,
-        id: Int,
+        furni: RoomFurni,
         label: Label,
     ) {
-        rooms.computeIfAbsent(room) { HashMap() }[id] = label
-        writer.write(room.info.id, Runnable { store.save(id, label) })
+        rooms.computeIfAbsent(room) { HashMap() }[furni.id] = label
+        val rowId = furni.rowId
+        writer.write(room.info.id, Runnable { store.save(rowId, label) })
     }
 
     fun placed(
@@ -57,10 +63,11 @@ class RoomLabels(
 
     fun pickedUp(
         room: Room,
-        id: Int,
+        furni: RoomFurni,
     ) {
-        rooms[room]?.remove(id)
-        writer.write(room.info.id, Runnable { store.delete(id) })
+        rooms[room]?.remove(furni.id)
+        val rowId = furni.rowId
+        writer.write(room.info.id, Runnable { store.delete(rowId) })
     }
 
     private fun isLabel(definition: Item) = Interactions.of(definition) == Label.CODE

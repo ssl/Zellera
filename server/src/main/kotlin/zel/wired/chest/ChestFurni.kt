@@ -117,6 +117,6 @@ class ChestFurni(
         furni.state = "0"
         chests.send(scope, furni)
         chests.saveLeaving(scope.room.info.id, chest)
-        chests.forget(scope.room, chest.id)
+        chests.forget(scope.room, chest)
     }
 }

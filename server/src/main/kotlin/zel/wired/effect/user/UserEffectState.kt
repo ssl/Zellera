@@ -23,7 +23,7 @@ class UserEffectState(
             room.furni
                 .all()
                 .filter { Interactions.of(it.definition) == GiveReward.CODE }
-                .map { it.id },
+                .map { it.rowId },
         )
     }
 
@@ -32,7 +32,7 @@ class UserEffectState(
         host.forgetRewardCounts(
             scope.room.furni
                 .all()
-                .map { it.id },
+                .map { it.rowId },
         )
     }
 

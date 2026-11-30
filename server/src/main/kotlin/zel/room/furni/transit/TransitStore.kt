@@ -14,28 +14,22 @@ class TransitStore(
     private val shown = ConcurrentHashMap<Int, Int>()
 
     override fun partnerOf(furniId: Int): Destination? =
-        dataSource.connection.use { connection ->
-            val row = BuildPassRowIds.rowOf(connection, furniId)
-            one(connection, TARGET, row, row, row)
-        }
+        dataSource.connection.use { connection -> one(connection, TARGET, furniId, furniId, furniId) }
 
     override fun aim(
         furniId: Int,
         targetId: Int,
     ) {
         dataSource.connection.use { connection ->
-            val row = BuildPassRowIds.rowOf(connection, furniId)
-            val target = BuildPassRowIds.rowOf(connection, targetId)
-            if (pairOf(connection, row) == target) {
-                connection.write(CLEAR_TARGET) { int(row) }
+            if (pairOf(connection, furniId) == targetId) {
+                connection.write(CLEAR_TARGET) { int(furniId) }
             } else {
                 connection.write(SET_TARGET) {
-                    int(row)
-                    int(target)
+                    int(furniId)
+                    int(targetId)
                 }
             }
         }
-        shown.replace(furniId, targetId)
     }
 
     override fun loadTargets(roomId: Int) {
@@ -88,8 +82,8 @@ class TransitStore(
                 "ON DUPLICATE KEY UPDATE target_furni_id = VALUES(target_furni_id)"
         const val CLEAR_TARGET = "DELETE FROM teleport_targets WHERE furni_id = ?"
         const val ROOM_TARGETS =
-            "SELECT ${BuildPassRowIds.CLIENT_FACING}, COALESCE(tb.client_id, t.id, 0) FROM furni i " +
-                "JOIN furni_definitions d ON d.id = i.definition_id ${BuildPassRowIds.JOIN} " +
+            "SELECT i.id, COALESCE(tb.client_id, t.id, 0) FROM furni i " +
+                "JOIN furni_definitions d ON d.id = i.definition_id " +
                 "LEFT JOIN teleport_targets tt ON tt.furni_id = i.id " +
                 "LEFT JOIN teleport_pairs p1 ON p1.first_furni_id = i.id " +
                 "LEFT JOIN teleport_pairs p2 ON p2.second_furni_id = i.id " +

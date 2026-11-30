@@ -126,7 +126,7 @@ class GameChests(
         settlement: ChestSettlement,
         undo: (RoomScope) -> Unit,
     ) {
-        val chestIds = settlement.chests.map { it.chestId }.distinct()
+        val chestIds = settlement.chests.map { it.rowId }.distinct()
         val turn = turns.incrementAndGet()
         chestIds.forEach { queuedUpTo.merge(it, turn, ::maxOf) }
         writer.write(

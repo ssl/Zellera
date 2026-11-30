@@ -5,7 +5,10 @@ import zel.room.furni.RoomFurni
 
 interface BuildPassPicks {
     /** Read before the room's lock; null for any furni that is not Build Pass. */
-    fun before(furniId: Int): BuildPassPickup?
+    fun before(
+        roomId: Int,
+        furniId: Int,
+    ): BuildPassPickup?
 
     fun counts(
         scope: RoomScope,
@@ -26,7 +29,10 @@ interface BuildPassPicks {
     companion object {
         val None: BuildPassPicks =
             object : BuildPassPicks {
-                override fun before(furniId: Int): BuildPassPickup? = null
+                override fun before(
+                    roomId: Int,
+                    furniId: Int,
+                ): BuildPassPickup? = null
 
                 override fun counts(
                     scope: RoomScope,

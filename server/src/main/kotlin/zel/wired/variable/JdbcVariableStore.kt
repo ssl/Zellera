@@ -98,13 +98,13 @@ class JdbcVariableStore(
         boxId: Int,
         value: Long?,
         held: HeldValue,
-    ) = saveHolder(SAVE_FURNI, roomId, furniId, boxId, value, held) { c, id -> BuildPassRowIds.rowOf(c, id) }
+    ) = saveHolder(SAVE_FURNI, roomId, furniId, boxId, value, held) { c, id -> BuildPassRowIds.rowOf(c, roomId, id) }
 
     override fun deleteFurni(
         roomId: Int,
         furniId: Int,
         boxId: Int,
-    ) = deleteHolder(DELETE_FURNI, roomId, furniId, boxId) { c, id -> BuildPassRowIds.rowOf(c, id) }
+    ) = deleteHolder(DELETE_FURNI, roomId, furniId, boxId) { c, id -> BuildPassRowIds.rowOf(c, roomId, id) }
 
     private fun saveHolder(
         query: String,

@@ -85,7 +85,7 @@ class TransitPart(
             scope.room.furni
                 .all()
                 .filter { it.behaviour is DoorTeleport || it.behaviour is TileTeleport }
-        data.forgetTargets(teleports.map { it.id })
+        data.forgetTargets(teleports.map { it.rowId })
         val state = rooms.remove(scope.room) ?: return
         state.rides.values.forEach { holds.release(it.unit) }
         state.passages.values.forEach { holds.release(it.unit) }

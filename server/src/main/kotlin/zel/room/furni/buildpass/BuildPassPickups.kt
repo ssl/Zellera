@@ -14,7 +14,10 @@ class BuildPassPickups(
 ) : BuildPassPicks {
     private val lock = BuildPassRoomLock(store, writes)
 
-    override fun before(furniId: Int): BuildPassPickup? = reader.pickup(furniId)
+    override fun before(
+        roomId: Int,
+        furniId: Int,
+    ): BuildPassPickup? = reader.pickup(roomId, furniId)
 
     override fun counts(
         scope: RoomScope,

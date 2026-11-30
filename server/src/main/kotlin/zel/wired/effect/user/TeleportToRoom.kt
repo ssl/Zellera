@@ -34,7 +34,7 @@ class TeleportToRoom(
     override fun run(firing: Firing) {
         val scope = firing.scope
         val linker = Targets.furni(firing, this).firstOrNull { Interactions.of(it.definition) == LINKER } ?: return
-        val pair = host.linkerPair(linker.id)?.takeIf { it.roomId != scope.room.info.id } ?: return
+        val pair = host.linkerPair(linker.rowId)?.takeIf { it.roomId != scope.room.info.id } ?: return
         val forwards = state.of(scope.room).forwards
         val now = scope.now()
         val room = scope.room
@@ -58,7 +58,7 @@ class TeleportToRoom(
             )
             poster.post(room.info.id, GAME_OFF_AFTER_EFFECT_MILLIS) { later -> gameOff(later, room, unit, playerId) }
             poster.post(room.info.id, LEAVE_AFTER_EFFECT_MILLIS) { later ->
-                leave(later, room, unit, playerId, linker.id)
+                leave(later, room, unit, playerId, linker.rowId)
             }
         }
     }
@@ -82,11 +82,11 @@ class TeleportToRoom(
         room: Room,
         unit: RoomUnit,
         playerId: Int,
-        linkerId: Int,
+        linkerRowId: Int,
     ) {
         if (scope.room !== room) return
         val here = room.units[unit.index] === unit
-        val pair = host.linkerPair(linkerId)?.takeIf { it.roomId != room.info.id }
+        val pair = host.linkerPair(linkerRowId)?.takeIf { it.roomId != room.info.id }
         if (pair == null) {
             if (here) {
                 if (host.kickException(scope, playerId) == null) host.kickOut(scope, unit) else wornBack(scope, unit)

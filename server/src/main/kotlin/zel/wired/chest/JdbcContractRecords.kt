@@ -1,12 +1,10 @@
 package zel.wired.chest
 
-import zel.db.Params
 import zel.db.first
 import zel.db.rows
 import zel.db.write
 import zel.room.furni.buildpass.BuildPassRowIds
 import zel.wired.chest.ChestRows.MAX_TEXT
-import zel.wired.chest.ChestRows.ROW_ID
 import zel.wired.chest.ChestRows.tiny
 import zel.wired.store.writeRowByRow
 import java.sql.Connection
@@ -31,12 +29,8 @@ internal class JdbcContractRecords(
 
     fun of(furniId: Int): ContractRecord? =
         dataSource.connection.use { c ->
-            val clientId: Params.() -> Unit = {
-                int(furniId)
-                int(furniId)
-            }
-            val terms = c.rows(ONE_TERMS, clientId, ::term)
-            c.first(ONE_CONTRACT, clientId) { record(it, terms) }
+            val terms = c.rows(ONE_TERMS, { int(furniId) }, ::term)
+            c.first(ONE_CONTRACT, { int(furniId) }) { record(it, terms) }
         }
 
     private fun record(
@@ -73,10 +67,9 @@ internal class JdbcContractRecords(
     /** Inside the caller's transaction. */
     fun save(
         c: Connection,
-        furniId: Int,
+        rowId: Int,
         contract: ContractRecord,
     ) {
-        val rowId = BuildPassRowIds.rowOf(c, furniId)
         val form = contract.payment
         val notice = contract.reward
         c.write(SAVE_CONTRACT) {
@@ -114,8 +107,8 @@ internal class JdbcContractRecords(
         const val ROOM_TERMS =
             "SELECT ${BuildPassRowIds.CLIENT_FACING} AS id, $TERM_COLUMNS FROM wired_contract_terms t " +
                 "JOIN furni i ON i.id = t.contract_id ${BuildPassRowIds.JOIN} WHERE i.room_id = ?"
-        const val ONE_CONTRACT = "SELECT $COLUMNS FROM wired_contracts c WHERE c.furni_id = $ROW_ID"
-        const val ONE_TERMS = "SELECT $TERM_COLUMNS FROM wired_contract_terms t WHERE t.contract_id = $ROW_ID"
+        const val ONE_CONTRACT = "SELECT $COLUMNS FROM wired_contracts c WHERE c.furni_id = ?"
+        const val ONE_TERMS = "SELECT $TERM_COLUMNS FROM wired_contract_terms t WHERE t.contract_id = ?"
         const val SAVE_CONTRACT =
             "INSERT INTO wired_contracts (payment_mode, receive_text, layout, reward_category, show_reward_popup, " +
                 "reward_text, furni_id) SELECT ?, ?, ?, ?, ?, ?, i.id FROM furni i WHERE i.id = ? " +

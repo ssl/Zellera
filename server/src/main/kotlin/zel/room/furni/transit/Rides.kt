@@ -268,7 +268,7 @@ class Rides(
         when (ride.stage) {
             RideStage.Inside -> {
                 StateOut.data(scope, furni, CLOSED)
-                resolve(scope, ride, furni.id)
+                resolve(scope, ride, furni.rowId)
                 next(scope, ride, RideStage.Closing)
             }
 
@@ -315,17 +315,17 @@ class Rides(
         furni: RoomFurni,
     ) {
         StateOut.whole(scope, furni, CLOSED)
-        resolve(scope, ride, furni.id)
+        resolve(scope, ride, furni.rowId)
         next(scope, ride, RideStage.Jump)
     }
 
     private fun resolve(
         scope: RoomScope,
         ride: Ride,
-        furniId: Int,
+        rowId: Int,
     ) {
         ride.resolving = true
-        reads.read(scope, { data.partnerOf(furniId) }) { _, destination ->
+        reads.read(scope, { data.partnerOf(rowId) }) { _, destination ->
             ride.destination = destination
             ride.resolving = false
         }

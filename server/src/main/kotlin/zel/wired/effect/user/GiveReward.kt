@@ -29,12 +29,15 @@ class GiveReward(
     private val history = HashMap<Int, MutableList<GivenReward>>()
 
     override fun run(firing: Firing) {
+        val rowId =
+            firing.scope.room.furni[furniId]
+                ?.rowId ?: furniId
         UserTargets.players(firing, this).forEach { (_, playerId) ->
             firing.scope.out.send(
                 Lane.Now,
                 Audience.Player(playerId),
                 WiredRewardResultOutCodec,
-                WiredRewardResultOut(give(playerId)),
+                WiredRewardResultOut(give(rowId, playerId)),
             )
         }
     }
@@ -43,16 +46,20 @@ class GiveReward(
      * The box's own limit is asked first, then what the player had from it: once only, the minute wait, everything
      * collected, the hour and day waits. A player none of them stops draws a reward.
      */
-    private fun give(playerId: Int): Int {
+    private fun give(
+        rowId: Int,
+        playerId: Int,
+    ): Int {
         val now = host.unixSeconds()
-        val past = history(playerId)
-        val refused = if (limit > 0 && host.rewardCount(furniId) >= limit) NO_MORE_AVAILABLE else refusal(past, now)
+        val past = history(rowId, playerId)
+        val refused = if (limit > 0 && host.rewardCount(rowId) >= limit) NO_MORE_AVAILABLE else refusal(past, now)
         if (refused != null) return refused
         val reward = if (unique) rewards.firstOrNull { reward -> past.none { it.code == reward.code } } else roll()
-        return hand(playerId, reward, now)
+        return hand(rowId, playerId, reward, now)
     }
 
     private fun hand(
+        rowId: Int,
         playerId: Int,
         reward: StaffReward?,
         now: Int,
@@ -61,20 +68,23 @@ class GiveReward(
             reward == null -> if (unique) ALL_COLLECTED else UNLUCKY
             host.ownsReward(playerId, reward) -> ALREADY_RECEIVED
             !host.giveReward(playerId, reward) -> UNLUCKY
-            else -> received(playerId, reward, now)
+            else -> received(rowId, playerId, reward, now)
         }
 
-    private fun history(playerId: Int): MutableList<GivenReward> =
-        history.getOrPut(playerId) { host.rewardsGiven(furniId, playerId).toMutableList() }
+    private fun history(
+        rowId: Int,
+        playerId: Int,
+    ): MutableList<GivenReward> = history.getOrPut(playerId) { host.rewardsGiven(rowId, playerId).toMutableList() }
 
     private fun received(
+        rowId: Int,
         playerId: Int,
         reward: StaffReward,
         now: Int,
     ): Int {
         val entry = GivenReward(reward.code, now)
-        history(playerId).add(0, entry)
-        host.noteReward(furniId, playerId, entry)
+        history(rowId, playerId).add(0, entry)
+        host.noteReward(rowId, playerId, entry)
         return if (reward.isBadge) BADGE_RECEIVED else REWARD_RECEIVED
     }
 

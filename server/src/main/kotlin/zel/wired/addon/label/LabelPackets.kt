@@ -94,7 +94,7 @@ class LabelPackets(
         furni: RoomFurni,
         label: Label,
     ) {
-        labels.set(scope.room, furni.id, label)
+        labels.set(scope.room, furni, label)
         out.changed(scope, furni.id, label, data = true)
     }
 

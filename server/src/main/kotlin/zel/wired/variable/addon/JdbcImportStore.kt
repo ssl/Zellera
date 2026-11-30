@@ -47,6 +47,7 @@ class JdbcImportStore(
         val boxes =
             sql
                 .select(TILE) {
+                    int(roomId)
                     int(boxId)
                     int(boxId)
                     int(roomId)
@@ -95,7 +96,7 @@ class JdbcImportStore(
         addons: ImportedAddons,
     ) {
         dataSource.inOneTransaction { c ->
-            val rowId = BuildPassRowIds.rowOf(c, row.importId)
+            val rowId = BuildPassRowIds.rowOf(c, row.roomId, row.importId)
             val keys =
                 c.first(EXTRAS, { int(rowId) }) { rows ->
                     rows.getString(1)?.let { JsonParser.parseString(it) as? JsonObject }
@@ -122,7 +123,7 @@ class JdbcImportStore(
             "SELECT ${BuildPassRowIds.CLIENT_FACING} AS box_id, i.definition_id, b.behaviour, w.ints, w.text " +
                 "FROM furni i " +
                 "${BuildPassRowIds.JOIN} JOIN furni_definitions b ON b.id = i.definition_id " +
-                "JOIN furni s ON s.id = COALESCE((SELECT furni_id FROM build_pass_furni WHERE client_id = ?), ?) " +
+                "JOIN furni s ON s.id = ${BuildPassRowIds.ROW_OF} " +
                 "AND s.room_id = i.room_id AND s.x = i.x AND s.y = i.y " +
                 "LEFT JOIN wired_boxes w ON w.furni_id = i.id " +
                 "WHERE i.room_id = ? ORDER BY i.z, i.id"

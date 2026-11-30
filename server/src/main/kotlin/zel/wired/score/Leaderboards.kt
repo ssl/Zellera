@@ -76,7 +76,7 @@ class Leaderboards(
         room.furni.all().filter { Interactions.of(it.definition) == CODE }.forEach { furni ->
             stored[furni.id]?.takeIf { (id, _) -> id > 0 }?.let { (id, revision) ->
                 boards.published[furni.id] = Published(furni, id, revision, null)
-                marks[furni.id] = id to revision
+                marks[furni.rowId] = id to revision
             }
         }
         boards.sent = boards.published.values.map { it.id to it.revision }
@@ -86,8 +86,8 @@ class Leaderboards(
         rooms
             .remove(scope.room)
             ?.published
-            ?.keys
-            ?.forEach(marks::remove)
+            ?.values
+            ?.forEach { marks.remove(it.furni.rowId) }
     }
 
     override fun on(
@@ -156,7 +156,7 @@ class Leaderboards(
                 }
             }
         board.choices = null
-        marks[box.id] = board.id to board.revision
+        marks[box.rowId] = board.id to board.revision
     }
 
     fun showPublished(scope: RoomScope) {
@@ -221,7 +221,7 @@ class Leaderboards(
     ) {
         boards.published.entries.removeAll { (id, board) ->
             val gone = scope.room.furni[id] !== board.furni
-            if (gone) marks.remove(id)
+            if (gone) marks.remove(board.furni.rowId)
             gone
         }
         boards.published.values.forEach { board ->
@@ -230,7 +230,7 @@ class Leaderboards(
             board.choices = now
             if (known != null && known != now) {
                 board.revision++
-                marks[board.furni.id] = board.id to board.revision
+                marks[board.furni.rowId] = board.id to board.revision
                 saveMarks(scope.room.info.id, board)
             }
         }
@@ -254,7 +254,7 @@ class Leaderboards(
         roomId: Int,
         board: Published,
     ) {
-        val id = board.furni.id
+        val id = board.furni.rowId
         val published = board.id
         val revision = board.revision
         writer.write(roomId, Runnable { store.saveMark(id, published, revision) })

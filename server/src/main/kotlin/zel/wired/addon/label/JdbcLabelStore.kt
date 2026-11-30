@@ -1,12 +1,10 @@
 package zel.wired.addon.label
 
 import zel.db.Sql
-import zel.db.write
-import zel.room.furni.buildpass.BuildPassRowIds
 import javax.sql.DataSource
 
 class JdbcLabelStore(
-    private val dataSource: DataSource,
+    dataSource: DataSource,
 ) : LabelStore {
     private val sql = Sql(dataSource)
 
@@ -30,26 +28,22 @@ class JdbcLabelStore(
         furniId: Int,
         label: Label,
     ) {
-        dataSource.connection.use { c ->
-            c.write(SAVE) {
-                int(BuildPassRowIds.rowOf(c, furniId))
-                string(label.text)
-                int(label.color)
-                int(label.visibility)
-                boolean(label.alwaysOpen)
-            }
+        sql.write(SAVE) {
+            int(furniId)
+            string(label.text)
+            int(label.color)
+            int(label.visibility)
+            boolean(label.alwaysOpen)
         }
     }
 
     override fun delete(furniId: Int) {
-        dataSource.connection.use { c -> c.write(DELETE) { int(BuildPassRowIds.rowOf(c, furniId)) } }
+        sql.write(DELETE, furniId)
     }
 
     private companion object {
         const val LOAD =
-            "SELECT COALESCE(bc.client_id, l.furni_id) AS furni_id, l.text, l.color, l.visibility, l.always_open " +
-                "FROM furni_labels l LEFT JOIN build_pass_furni bc ON bc.furni_id = l.furni_id " +
-                "WHERE COALESCE(bc.client_id, l.furni_id) IN"
+            "SELECT furni_id, text, color, visibility, always_open FROM furni_labels WHERE furni_id IN"
         const val SAVE =
             "INSERT INTO furni_labels (furni_id, text, color, visibility, always_open) VALUES (?, ?, ?, ?, ?) " +
                 "ON DUPLICATE KEY UPDATE text = VALUES(text), color = VALUES(color), " +

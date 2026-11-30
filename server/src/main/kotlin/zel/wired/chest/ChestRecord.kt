@@ -14,8 +14,9 @@ data class ChestRecord(
     fun toChest(
         id: Int,
         type: ChestType,
+        rowId: Int = id,
     ): Chest =
-        Chest(id, type).also { chest ->
+        Chest(id, type, rowId).also { chest ->
             chest.preferences = preferences
             chest.notifications = notifications
             chest.locked = locked

@@ -58,7 +58,7 @@ class Highscores(
     override fun unload(scope: RoomScope) {
         scope.room.furni
             .all()
-            .forEach { boards.remove(it.id) }
+            .forEach { boards.remove(it.rowId) }
     }
 
     override fun stuff(furni: RoomFurni): StuffData {
@@ -86,8 +86,8 @@ class Highscores(
     private fun shownState(furni: RoomFurni): String = if (furni.state == "1") "1" else "0"
 
     private fun board(furni: RoomFurni): Board =
-        boards.getOrPut(furni.id) {
-            val entries = store.entries(furni.id, periodStart(furni)).toMutableList()
+        boards.getOrPut(furni.rowId) {
+            val entries = store.entries(furni.rowId, periodStart(furni)).toMutableList()
             val names = HashMap(store.names(entries.flatMap { it.userIds }.distinct()))
             Board(entries, names, nextMidnight()).also { it.rows = shown(furni, it) }
         }
@@ -139,7 +139,7 @@ class Highscores(
     ) {
         val since = periodStart(furni)
         if (!board.entries.removeAll { it.timestamp < since }) return
-        val id = furni.id
+        val id = furni.rowId
         writer.write(roomId, Runnable { store.dropBefore(id, since) })
     }
 
@@ -198,7 +198,7 @@ class Highscores(
         furni: RoomFurni,
     ) {
         // a board is read when it is first shown; the tick only filters what the board already holds
-        val board = boards[furni.id] ?: return
+        val board = boards[furni.rowId] ?: return
         if (clock() < board.nextDay) return
         board.nextDay = nextMidnight()
         prune(scope.room.info.id, furni, board)
@@ -233,7 +233,7 @@ class Highscores(
             val board = board(furni)
             prune(scope.room.info.id, furni, board)
             board.entries += entries
-            val id = furni.id
+            val id = furni.rowId
             writer.write(scope.room.info.id, Runnable { store.add(id, entries) })
             board.rows = shown(furni, board)
         }
@@ -250,7 +250,7 @@ class Highscores(
             boardsOf(scope.room).forEach { furni ->
                 val board = board(furni)
                 board.entries.clear()
-                val id = furni.id
+                val id = furni.rowId
                 writer.write(scope.room.info.id, Runnable { store.clear(id) })
                 refresh(scope, furni, board)
             }

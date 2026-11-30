@@ -15,6 +15,7 @@ import zel.room.furni.BuildPass
 import zel.util.MILLIS_PER_SECOND
 import java.sql.Connection
 import java.sql.SQLIntegrityConstraintViolationException
+import java.util.concurrent.ConcurrentHashMap
 import javax.sql.DataSource
 
 class JdbcBuildPassStore(
@@ -23,6 +24,7 @@ class JdbcBuildPassStore(
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / MILLIS_PER_SECOND },
 ) : BuildPassStore {
     private val sql = Sql(dataSource)
+    private val highest = ConcurrentHashMap<Int, Int>()
 
     override fun account(playerId: Int): BuildPassAccount =
         checkNotNull(
@@ -40,8 +42,11 @@ class JdbcBuildPassStore(
             },
         ) { "no Build Pass account row for player $playerId" }
 
-    override fun tracked(clientId: Int): BuildPassTracked? =
-        sql.select(TRACKED, clientId).first { row ->
+    override fun tracked(
+        roomId: Int,
+        clientId: Int,
+    ): BuildPassTracked? =
+        sql.select(TRACKED, roomId, clientId).first { row ->
             BuildPassTracked(
                 row.getInt("player_id"),
                 row.getInt("room_id"),
@@ -92,20 +97,45 @@ class JdbcBuildPassStore(
         roomId: Int,
     ): Int? {
         repeat(ASSIGN_TRIES) {
+            val clientId = freeClientId(c, roomId)
+            if (clientId == null) {
+                log.warn("room {} has no free Build Pass client id for furni {}", roomId, rowId)
+                return null
+            }
             try {
                 c.write(INSERT_TRACKING) {
                     int(rowId)
                     int(placerId)
                     int(roomId)
-                    int(BuildPass.FIRST_ID - 1)
+                    int(clientId)
                 }
-                return c.first(CLIENT_ID, { int(rowId) }) { row -> row.getInt(1) }
+                highest.merge(roomId, clientId, ::maxOf)
+                return clientId
             } catch (_: SQLIntegrityConstraintViolationException) {
                 return@repeat
             }
         }
         log.warn("no free Build Pass client id for furni {} after {} tries", rowId, ASSIGN_TRIES)
         return null
+    }
+
+    private fun freeClientId(
+        c: Connection,
+        roomId: Int,
+    ): Int? {
+        val next =
+            c.first(NEXT_CLIENT_ID, {
+                int(BuildPass.FIRST_ID)
+                int(roomId)
+            }) { row -> row.getLong(1) }
+        val counted = maxOf(next ?: BuildPass.FIRST_ID.toLong(), (highest[roomId] ?: BuildPass.FIRST_ID - 1) + 1L)
+        if (counted <= BuildPass.LAST_ID) return counted.toInt()
+        return c.first(LOWEST_FREE_CLIENT_ID, {
+            int(BuildPass.FIRST_ID)
+            int(roomId)
+            int(BuildPass.LAST_ID)
+            int(roomId)
+        }) { row -> row.getLong(1).takeUnless { row.wasNull() }?.toInt() }
     }
 
     override fun delete(rowId: Int) {
@@ -146,15 +176,20 @@ class JdbcBuildPassStore(
                 " (SELECT COALESCE(MAX(build_pass_bonus_furni), 0) FROM player_stats WHERE player_id = ?) AS bonus"
         const val TRACKED =
             "SELECT b.player_id, b.room_id, r.guild_id, r.owner_id FROM build_pass_furni b " +
-                "JOIN rooms r ON r.id = b.room_id WHERE b.client_id = ?"
+                "JOIN rooms r ON r.id = b.room_id WHERE b.room_id = ? AND b.client_id = ?"
         const val GROUP_ADMINS =
             "SELECT player_id FROM guild_members WHERE guild_id = ? AND level <= $GROUP_ADMIN_LEVEL"
         const val INSERT_ITEM =
             "INSERT INTO furni (player_id, room_id, definition_id, state) VALUES (?, ?, ?, ?)"
         const val INSERT_TRACKING =
-            "INSERT INTO build_pass_furni (furni_id, player_id, room_id, client_id)" +
-                " SELECT ?, ?, ?, COALESCE(MAX(client_id), ?) + 1 FROM build_pass_furni"
-        const val CLIENT_ID = "SELECT client_id FROM build_pass_furni WHERE furni_id = ?"
+            "INSERT INTO build_pass_furni (furni_id, player_id, room_id, client_id) VALUES (?, ?, ?, ?)"
+        const val NEXT_CLIENT_ID =
+            "SELECT COALESCE(MAX(client_id) + 1, ?) FROM build_pass_furni WHERE room_id = ?"
+        const val LOWEST_FREE_CLIENT_ID =
+            "SELECT MIN(n.id) FROM (SELECT ? AS id UNION ALL" +
+                " SELECT client_id + 1 FROM build_pass_furni WHERE room_id = ?) n" +
+                " WHERE n.id <= ? AND NOT EXISTS (SELECT 1 FROM build_pass_furni b" +
+                " WHERE b.room_id = ? AND b.client_id = n.id)"
         val DELETES =
             listOf(
                 "DELETE FROM furni WHERE id = ?",

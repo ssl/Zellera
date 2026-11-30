@@ -10,7 +10,7 @@ class ChestFacts(
     private val deals: ChestDeals,
 ) : VariableFacts by next {
     override fun chest(furni: RoomFurni): Map<String, Long> {
-        val chest = chests.known(furni.id) ?: return emptyMap()
+        val chest = chests.known(furni.rowId) ?: return emptyMap()
         return buildMap {
             put(AVAILABLE, chest.contents.toLong())
             if (chest.locked) put(LOCKED, 0)

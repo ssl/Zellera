@@ -29,7 +29,7 @@ class LinkFurni(
         scope: RoomScope,
         furni: RoomFurni,
     ) {
-        val linkId = furni.id
-        persist(Runnable { dialog.pickedUp(linkId) })
+        val rowId = furni.rowId
+        persist(Runnable { dialog.pickedUp(rowId) })
     }
 }

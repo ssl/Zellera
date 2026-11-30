@@ -47,7 +47,7 @@ class JdbcLeaderboardStore(
             c.write(MARK) {
                 int(publishedId)
                 int(revision)
-                int(BuildPassRowIds.rowOf(c, boxId))
+                int(boxId)
             }
         }
     }

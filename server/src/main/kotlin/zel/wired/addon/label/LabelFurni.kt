@@ -20,7 +20,7 @@ class LabelFurni(
         scope: RoomScope,
         furni: RoomFurni,
     ) {
-        labels.pickedUp(scope.room, furni.id)
+        labels.pickedUp(scope.room, furni)
         out.removed(scope, furni.id)
     }
 }

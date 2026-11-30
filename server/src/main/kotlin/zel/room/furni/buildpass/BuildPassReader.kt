@@ -37,9 +37,12 @@ class BuildPassReader(
         )
     }
 
-    fun pickup(furniId: Int): BuildPassPickup? {
+    fun pickup(
+        roomId: Int,
+        furniId: Int,
+    ): BuildPassPickup? {
         if (!BuildPass.isClientId(furniId)) return null
-        val tracked = store.tracked(furniId) ?: return null
+        val tracked = store.tracked(roomId, furniId) ?: return null
         val admins =
             if (tracked.groupId >
                 0

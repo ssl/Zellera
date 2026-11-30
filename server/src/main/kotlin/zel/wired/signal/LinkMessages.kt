@@ -24,9 +24,10 @@ class LinkMessages(
     ) {
         val mail = sent.bounded()
         val scope = firing.scope
+        val rowId = scope.room.furni[linkId]?.rowId ?: return
         flip(scope, linkId)
         val here = scope.room.info.id
-        networks.members(linkId).forEach { member ->
+        networks.members(rowId).forEach { member ->
             if (member.roomId != here) {
                 poster.post(member.roomId, 0) { target ->
                     if (target.room.furni[member.linkId] != null) {

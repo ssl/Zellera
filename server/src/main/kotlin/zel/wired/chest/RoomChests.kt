@@ -34,12 +34,11 @@ class RoomChests(
     }
 
     private data class ChestRow(
-        val chestId: Int,
+        val rowId: Int,
     )
 
     private val rooms = ConcurrentHashMap<Room, Looks>()
 
-    /** Furni ids are unique over rooms; each chest is used under its room's lock. */
     private val byId = ConcurrentHashMap<Int, Chest>()
 
     private val leaving = ConcurrentHashMap<Int, Chest>()
@@ -49,7 +48,7 @@ class RoomChests(
         val rows = store.roomChests(room.info.id)
         room.furni.all().forEach { furni ->
             ChestType.of(Interactions.of(furni.definition))?.let { type ->
-                byId[furni.id] = rows[furni.id]?.toChest(furni.id, type) ?: Chest(furni.id, type)
+                byId[furni.rowId] = rows[furni.id]?.toChest(furni.id, type, furni.rowId) ?: chestOf(furni, type)
             }
         }
     }
@@ -58,7 +57,7 @@ class RoomChests(
         rooms.remove(scope.room)
         scope.room.furni
             .all()
-            .forEach { byId.remove(it.id) }
+            .forEach { byId.remove(it.rowId) }
     }
 
     override fun on(
@@ -119,12 +118,18 @@ class RoomChests(
 
     fun chest(furni: RoomFurni): Chest? {
         val type = ChestType.of(Interactions.of(furni.definition)) ?: return null
-        return byId.getOrPut(furni.id) {
-            returning(furni.id) ?: store.chest(furni.id)?.toChest(furni.id, type) ?: Chest(furni.id, type)
+        return byId.getOrPut(furni.rowId) {
+            returning(furni.rowId) ?: store.chest(furni.rowId)?.toChest(furni.id, type, furni.rowId)
+                ?: chestOf(furni, type)
         }
     }
 
-    fun known(id: Int): Chest? = byId[id]
+    private fun chestOf(
+        furni: RoomFurni,
+        type: ChestType,
+    ) = Chest(furni.id, type, furni.rowId)
+
+    fun known(rowId: Int): Chest? = byId[rowId]
 
     fun inRoom(
         room: Room,
@@ -176,12 +181,12 @@ class RoomChests(
 
     fun forget(
         room: Room,
-        chestId: Int,
+        chest: Chest,
     ) {
         val looks = looks(room)
-        looks.viewers.remove(chestId)
-        looks.shown.removeAll { it.second == chestId }
-        byId.remove(chestId)
+        looks.viewers.remove(chest.id)
+        looks.shown.removeAll { it.second == chest.id }
+        byId.remove(chest.rowId)
     }
 
     fun takeFailureDialog(
@@ -251,7 +256,7 @@ class RoomChests(
         roomId: Int,
         chest: Chest,
     ) {
-        val id = chest.id
+        val id = chest.rowId
         val record = ChestRecord.of(chest, emptyList())
         writer.writeLatest(roomId, ChestRow(id), Runnable { store.saveChest(id, record) })
     }
@@ -261,7 +266,7 @@ class RoomChests(
         roomId: Int,
         chest: Chest,
     ) {
-        val id = chest.id
+        val id = chest.rowId
         val record = ChestRecord.of(chest, emptyList())
         leaving[id] = chest
         writer.write(
@@ -277,8 +282,8 @@ class RoomChests(
         )
     }
 
-    private fun returning(id: Int): Chest? =
-        leaving[id]?.let { chest -> synchronized(chest) { chest.takeIf { leaving.remove(id, it) } } }
+    private fun returning(rowId: Int): Chest? =
+        leaving[rowId]?.let { chest -> synchronized(chest) { chest.takeIf { leaving.remove(rowId, it) } } }
 
     private fun looks(room: Room): Looks = rooms.computeIfAbsent(room) { Looks() }
 

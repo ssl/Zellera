@@ -208,7 +208,7 @@ class GameVariableFacts(
 
     override fun timezone(room: Room): String = timezones(room)
 
-    override fun teleportTarget(furni: RoomFurni): Int? = transit.shownTarget(furni.id).takeIf { it > 0 }
+    override fun teleportTarget(furni: RoomFurni): Int? = transit.shownTarget(furni.rowId).takeIf { it > 0 }
 
     /** Shown at once; stored behind the room's other wired writes, never on the room's thread. */
     override fun aimTeleport(
@@ -216,8 +216,10 @@ class GameVariableFacts(
         furni: RoomFurni,
         target: RoomFurni,
     ) {
-        transit.showTarget(furni.id, target.id)
-        writer.write(roomId, Runnable { transit.aim(furni.id, target.id) })
+        transit.showTarget(furni.rowId, target.id)
+        val rowId = furni.rowId
+        val targetRowId = target.rowId
+        writer.write(roomId, Runnable { transit.aim(rowId, targetRowId) })
     }
 
     private companion object {

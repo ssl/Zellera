@@ -15,7 +15,7 @@ class LinkDialog(
         }
 
     private fun configuration(place: LinkPlace) =
-        LinkReply.Configuration(store.setup(place.furniId), rows(place, store.networks(place.playerId)))
+        LinkReply.Configuration(store.setup(place.rowId), rows(place, store.networks(place.playerId)))
 
     fun create(
         place: LinkPlace,
@@ -51,8 +51,8 @@ class LinkDialog(
             val id = parse(networkText) ?: return@guarded refused(DELETE, BAD_ID)
             val network = owned(place, id) ?: return@guarded refused(DELETE, NO_NETWORK)
             store.delete(place.playerId, id)
-            networksChanged(network.members + place.furniId)
-            val result = LinkReply.Done(DELETE, store.setup(place.furniId), id, emptyList())
+            networksChanged(network.members + place.rowId)
+            val result = LinkReply.Done(DELETE, store.setup(place.rowId), id, emptyList())
             listOf(result) + place.others(network).map { LinkReply.Invalidated(it, id) }
         }
 
@@ -86,16 +86,16 @@ class LinkDialog(
                 } else {
                     emptyList()
                 }
-            val before = store.setup(place.furniId).networkId
+            val before = store.setup(place.rowId).networkId
             val left = before?.let { owned(place, it)?.members }.orEmpty()
-            store.save(place.furniId, LinkSetup(id, hearsOwnRoom))
-            networksChanged(joined + left + place.furniId)
+            store.save(place.rowId, LinkSetup(id, hearsOwnRoom))
+            networksChanged(joined + left + place.rowId)
             done(place, SAVE, changed = listOfNotNull(id, before).distinct())
         }
 
-    fun pickedUp(linkId: Int) {
-        store.disconnect(linkId)
-        networksChanged(listOf(linkId))
+    fun pickedUp(rowId: Int) {
+        store.disconnect(rowId)
+        networksChanged(listOf(rowId))
     }
 
     private fun guarded(
@@ -120,7 +120,7 @@ class LinkDialog(
         changed: List<Int>,
     ): List<LinkReply> {
         val rows = changed.mapNotNull { id -> owned(place, id) }
-        return listOf(LinkReply.Done(operation, store.setup(place.furniId), null, rows(place, rows)))
+        return listOf(LinkReply.Done(operation, store.setup(place.rowId), null, rows(place, rows)))
     }
 
     private fun owned(

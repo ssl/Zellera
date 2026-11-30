@@ -19,7 +19,7 @@ class MuteTriggerer(
         val scope = firing.scope
         val minutes = (settings.ints.getOrNull(0) ?: FRESH_MINUTES).coerceIn(MIN_MINUTES, MAX_MINUTES)
         UserTargets.players(firing, this).forEach { (unit, playerId) ->
-            if (!hooks.hasRights(scope, playerId)) {
+            if (!hooks.hasRights(scope, playerId) && host.kickException(scope, playerId) == null) {
                 host.mute(scope, playerId, minutes)
                 if (settings.text.isNotEmpty()) UnitSpeech.whisper(scope, unit, unit, settings.text, WHISPER_STYLE)
             }

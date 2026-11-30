@@ -16,6 +16,7 @@ import zel.protocol.typed.PacketPackage
 import zel.protocol.typed.PacketRoute
 import zel.protocol.typed.PacketSession
 import zel.protocol.typed.player
+import zel.room.DoorMode
 import zel.room.listing.RoomListings
 import zel.room.port.RoomPort
 
@@ -62,7 +63,11 @@ class RoomForwardPackets(
         val client = session.client
         when {
             data == "random_friending_room" -> {
-                live().loadedRoomIds().randomOrNull()?.let { client.send(RoomForwardOutCodec, RoomForwardOut(it)) }
+                rooms
+                    .rooms(live().loadedRoomIds())
+                    .filter { it.doorCode == OPEN_DOOR && it.userCount < it.maxPlayers }
+                    .randomOrNull()
+                    ?.let { client.send(RoomForwardOutCodec, RoomForwardOut(it.id)) }
             }
 
             data.equals("predefined_noob_lobby", ignoreCase = true) -> {
@@ -98,5 +103,6 @@ class RoomForwardPackets(
 
     private companion object {
         const val CONVERT_GAP_MS = 1000L
+        val OPEN_DOOR = DoorMode.codeOf(DoorMode.OPEN)
     }
 }

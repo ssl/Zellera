@@ -36,7 +36,7 @@ class PlayerActionPackets(
         listOf(
             PacketRoute(RespectPlayerInCodec) { session, m -> respect(session, m.userId) },
             PacketRoute(PassCarryItemInCodec) { session, m ->
-                inRoom(session) { scope, _, unit -> pass(scope, unit, m.userId) }
+                inRoom(session) { scope, id, unit -> pass(scope, id, unit, m.userId) }
             },
             PacketRoute(DropCarryItemInCodec) { session, _ ->
                 inRoom(session) { scope, _, unit -> life.dropItem(scope, unit) }
@@ -58,12 +58,14 @@ class PlayerActionPackets(
 
     private fun pass(
         scope: RoomScope,
+        giverId: Int,
         unit: RoomUnit,
         targetId: Int,
     ) {
         val item = life.handItem(unit)
         val target = leaving.doorOf(scope.room).present[targetId]?.let { scope.room.units[it.unitIndex] }
         if (item == 0 || target == null || target === unit || RoomControllers.handItemsBlocked(scope.room)) return
+        if (player(targetId)?.stats?.contacts?.userBlocked(giverId) == true) return
         life.dropItem(scope, unit)
         scope.out.send(
             Lane.Now,

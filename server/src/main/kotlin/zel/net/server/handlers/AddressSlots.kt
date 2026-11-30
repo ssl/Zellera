@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class AddressSlots(
     private val perAddress: Int,
+    private val pace: ConnectPace = ConnectPace(0),
 ) {
     private val held = ConcurrentHashMap<String, Int>()
 
@@ -20,7 +21,7 @@ class AddressSlots(
         address: String?,
     ): Boolean {
         if (address == null || channel.hasAttr(SLOT)) return true
-        if (!take(address)) return false
+        if (!pace.admits(address) || !take(address)) return false
         channel.attr(SLOT).set(address)
         channel.closeFuture().addListener { release(address) }
         return true

@@ -17,6 +17,7 @@ import zel.net.TransportSettings
 import zel.net.WireLimits
 import zel.net.clients.FailedTickets
 import zel.net.server.WorkerSettings
+import zel.net.server.handlers.ConnectPace
 import zel.protocol.handshake.LoginAdmission
 import zel.protocol.handshake.LoginCrowd
 import zel.protocol.handshake.PacketShuffling
@@ -226,6 +227,12 @@ internal object ConfigKeys {
                 NetModule.DEFAULT_PER_ADDRESS,
                 "Most game sockets one client address holds; 0 is no cap. Loopback addresses are not counted. " +
                     "From ZEL_MAX_CONNECTIONS_PER_IP.",
+            )
+            int(
+                ConnectPace.KEY.removePrefix("network."),
+                ConnectPace.PER_MINUTE,
+                "New game sockets one client address may open a minute, at that pace after a burst of as many; " +
+                    "0 is no cap. An IPv6 address counts as its /64, loopback is not counted.",
             )
         }
         networkWork()

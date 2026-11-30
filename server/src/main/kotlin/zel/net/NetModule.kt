@@ -13,6 +13,7 @@ import zel.net.server.GameChannelPipeline
 import zel.net.server.GamePort
 import zel.net.server.WorkerSettings
 import zel.net.server.handlers.AddressSlots
+import zel.net.server.handlers.ConnectPace
 import zel.net.server.handlers.PreUpgradeCap
 import zel.net.server.proxy.ClientAddress
 import zel.net.server.proxy.CloudflareEdge
@@ -52,7 +53,11 @@ class NetModule(
                 transport,
                 loadTls(),
                 limits,
-                slots = AddressSlots(configuration.getInt("network.connections.per_address", DEFAULT_PER_ADDRESS)),
+                slots =
+                    AddressSlots(
+                        configuration.getInt("network.connections.per_address", DEFAULT_PER_ADDRESS),
+                        ConnectPace(configuration.getInt(ConnectPace.KEY, ConnectPace.PER_MINUTE)),
+                    ),
                 pending = PreUpgradeCap(limits.pendingPerProxy),
                 perConnectionBytes = workers.perConnectionBytes,
                 flooded = { client ->
@@ -79,8 +84,9 @@ class NetModule(
         )
     }
 
-    private fun newHandshake(): DiffieHellman? =
-        rsaKey?.let { DiffieHellman(RsaCrypto(it.modulusHex, it.privateExponentHex)) }
+    private val rsa: RsaCrypto? by lazy { rsaKey?.let { RsaCrypto(it.modulusHex, it.privateExponentHex) } }
+
+    private fun newHandshake(): DiffieHellman? = rsa?.let(::DiffieHellman)
 
     private fun loadTls(): SslContext? {
         val certificate = File("ssl", "cert.pem")

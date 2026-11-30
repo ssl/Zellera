@@ -17,9 +17,9 @@ object PetRows {
             "FROM pets LEFT JOIN monster_plants ON monster_plants.pet_id = pets.id " +
             "LEFT JOIN horses ON horses.pet_id = pets.id LEFT JOIN pet_looks ON pet_looks.pet_id = pets.id"
 
-    private const val TO_INVENTORY =
-        "UPDATE pets SET room_id = NULL, born_at = ?, experience = ?, energy = ?, happiness = ?, thirst = ?, " +
-            "respect = ? WHERE id = ?"
+    private const val IN_INVENTORY =
+        "UPDATE pets SET born_at = ?, experience = ?, energy = ?, happiness = ?, thirst = ?, " +
+            "respect = ? WHERE id = ? AND room_id IS NULL"
     private const val INSERT =
         "INSERT INTO pets (player_id, type_id, race, color, name, born_at, experience, energy, happiness, thirst, " +
             "respect) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -49,7 +49,7 @@ object PetRows {
         row: PetRow,
     ) {
         val changed =
-            connection.write(TO_INVENTORY) {
+            connection.write(IN_INVENTORY) {
                 int(row.bornAt)
                 condition(row.stats)
                 int(row.id)

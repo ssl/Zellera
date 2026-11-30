@@ -123,7 +123,7 @@ class CatalogGiftPurchase(
         val request = GiftRequest(m, messageMax) { services.wordFilter.filter(it, sender) }
         val receiverId = receivers.idOf(request.username)
         if (receiverId == 0) return CatalogReplies.purchaseFailed(client, PurchaseError.NO_SUCH_RECEIVER)
-        if (UserIgnores.ignores(services.players, services.database, receiverId, sender.profile.id)) return fail(client)
+        if (refuses(receiverId, sender.profile.id)) return fail(client)
         val page = services.catalog.page(request.pageId)
         if (page != null && sellsMembership(page)) {
             membershipGifts.gift(client, sender, page, request, receiverId)
@@ -138,6 +138,15 @@ class CatalogGiftPurchase(
         val receiver = services.players.find(receiverId)
         if (pay(gift, boxed, receiver)) wrapAndSend(gift, boxed, receiver)
     }
+
+    private fun refuses(
+        receiverId: Int,
+        senderId: Int,
+    ): Boolean =
+        UserIgnores.ignores(services.players, services.database, receiverId, senderId) ||
+            services.game.messengerModule
+                ?.blocks
+                ?.blocks(receiverId, senderId) == true
 
     private fun pay(
         gift: Gift,

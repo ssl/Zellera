@@ -1,3 +1,5 @@
+import { ipLimitKey } from '../../lib/limits.mjs';
+
 export class Sql {
   constructor(text, params) {
     this.text = text;
@@ -36,6 +38,16 @@ sql.join = (parts, sep = ', ') => {
   const list = Array.from(parts ?? []);
   for (const p of list) if (!(p instanceof Sql)) throw new TypeError('sql.join: parts must be sql`` values');
   return new Sql(list.map((p) => p.text).join(sep), list.flatMap((p) => p.params));
+};
+
+export const barredAddress = (ips) => {
+  const list = [...new Set(Array.from(ips ?? []).map((v) => String(v ?? '').trim()).filter(Boolean))];
+  if (!list.length) return null;
+  const exact = sql`b.barred_address IN (${sql.in(list)})`;
+  const lines = list.filter((ip) => ipLimitKey(ip).endsWith('/64'));
+  if (!lines.length) return exact;
+  const prefixes = sql.join(lines.map((ip) => sql`LEFT(INET6_ATON(${ip}), 8)`));
+  return sql`(${exact} OR (b.barred_address LIKE '%:%' AND LEFT(INET6_ATON(b.barred_address), 8) IN (${prefixes})))`;
 };
 
 const likeEscape = (s) => String(s ?? '').replace(/[\\%_]/g, (c) => `\\${c}`);

@@ -6,6 +6,7 @@ import { currencyIds } from './display-names.mjs';
 import { settingOn } from '../lib/production-check.mjs';
 import { SECONDS_PER_DAY } from '../lib/time.mjs';
 import { createWordFilter } from './word-filter.mjs';
+import { barredAddress } from './lib/sql.mjs';
 
 let pool = null;
 const getPool = () => {
@@ -215,22 +216,28 @@ export const createAvatar = (accountId, avatar) => inTransaction((conn) => inser
 
 export const transaction = (fn) => inTransaction((conn) => fn((text, params = []) => conn.query(text, params)));
 
-export const activeBan = async (userId, ip) => (await query(
-  `SELECT b.reason, b.ends_at AS expires_at, b.player_id = p.id AS own
-   FROM players p JOIN player_accounts a ON a.id = p.account_id JOIN bans b ON b.ends_at > UNIX_TIMESTAMP() AND (
-     b.player_id = p.id
-     OR (? <> '' AND b.barred_address = ?)
-     OR (a.machine_id <> '' AND b.barred_machine = a.machine_id))
-   WHERE p.id = ? ORDER BY own DESC, b.ends_at DESC LIMIT 1`, [ip, ip, userId]))[0] ?? null;
+export const activeBan = async (userId, ip) => {
+  const byAddress = barredAddress([ip]);
+  return (await query(
+    `SELECT b.reason, b.ends_at AS expires_at, b.player_id = p.id AS own
+     FROM players p JOIN player_accounts a ON a.id = p.account_id JOIN bans b ON b.ends_at > UNIX_TIMESTAMP() AND (
+       b.player_id = p.id
+       ${byAddress ? `OR ${byAddress.text}` : ''}
+       OR (a.machine_id <> '' AND b.barred_machine = a.machine_id))
+     WHERE p.id = ? ORDER BY own DESC, b.ends_at DESC LIMIT 1`, [...(byAddress?.params ?? []), userId]))[0] ?? null;
+};
 
 export const accountBan = async (accountId) => (await query(
   `SELECT b.reason, b.ends_at AS expires_at, 1 AS own
    FROM players p JOIN bans b ON b.player_id = p.id AND b.ends_at > UNIX_TIMESTAMP() AND b.avatar_only = 0
    WHERE p.account_id = ? ORDER BY b.ends_at DESC LIMIT 1`, [accountId]))[0] ?? null;
 
-export const addressBan = async (ip) => (ip ? (await query(
-  `SELECT reason, ends_at AS expires_at, 0 AS own FROM bans WHERE barred_address = ? AND ends_at > UNIX_TIMESTAMP()
-   ORDER BY ends_at DESC LIMIT 1`, [ip]))[0] ?? null : null);
+export const addressBan = async (ip) => {
+  const byAddress = barredAddress([ip]);
+  return byAddress ? (await query(
+    `SELECT b.reason, b.ends_at AS expires_at, 0 AS own FROM bans b WHERE ${byAddress.text} AND b.ends_at > UNIX_TIMESTAMP()
+     ORDER BY b.ends_at DESC LIMIT 1`, byAddress.params))[0] ?? null : null;
+};
 
 export const issueTicket = (userId, ticket, ip) => query(
   `UPDATE player_accounts a JOIN players p ON p.account_id = a.id

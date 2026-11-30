@@ -4,6 +4,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import zel.db.Sql
 import zel.db.orFallback
+import zel.net.server.proxy.IpLiteral
 import java.sql.ResultSet
 import javax.sql.DataSource
 
@@ -43,7 +44,13 @@ class BanStore(
     fun barsAddress(
         address: String,
         now: Int,
-    ): Boolean = bars("barred_address", address, now)
+    ): Boolean {
+        val line = IpLiteral.subscriber(address)
+        if (!line.endsWith(V6_LINE)) return bars("barred_address", address, now)
+        return log.orFallback("ban by barred_address", true) {
+            sql.select(BY_V6_LINE, address, line.removeSuffix(V6_LINE), now).first { true } == true
+        }
+    }
 
     private fun bars(
         column: String,
@@ -70,6 +77,10 @@ class BanStore(
     private companion object {
         val log: Logger = LoggerFactory.getLogger(BanStore::class.java)
         const val REASON_LENGTH = 200
+        const val V6_LINE = "/64"
+        const val BY_V6_LINE =
+            "SELECT id FROM bans WHERE (barred_address = ? OR (barred_address LIKE '%:%' AND " +
+                "LEFT(INET6_ATON(barred_address), 8) = UNHEX(?))) AND ends_at > ? LIMIT 1"
         const val INSERT =
             "INSERT INTO bans (player_id, issued_by, issued_at, ends_at, reason, topic_id, avatar_only) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?)"

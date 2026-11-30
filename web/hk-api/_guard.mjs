@@ -1,5 +1,5 @@
 import { crossSite } from '../cms/lib/http.mjs';
-import { sql, unixNow } from '../cms/lib/sql.mjs';
+import { barredAddress, sql, unixNow } from '../cms/lib/sql.mjs';
 import { PIECES, deviceBanCatch, deviceBanExempt } from './devices-shared.mjs';
 
 export const owner = 'shared';
@@ -35,10 +35,10 @@ export const grants = [
 ];
 
 const activeBan = async (ctx, u) => {
-  const ips = [...new Set([u.ip_current, ctx.ip].map((v) => String(v ?? '').trim()).filter(Boolean))];
+  const byAddress = barredAddress([u.ip_current, ctx.ip]);
   const machine = String(u.machine_id ?? '').trim();
   const conds = [sql`b.player_id = ${Number(u.id)}`];
-  if (ips.length) conds.push(sql`b.barred_address IN (${sql.in(ips)})`);
+  if (byAddress) conds.push(byAddress);
   if (machine) conds.push(sql`b.barred_machine = ${machine}`);
   const [ban] = await ctx.db.query(sql`SELECT b.id FROM bans b
     WHERE b.ends_at > UNIX_TIMESTAMP() AND (${sql.join(conds, ' OR ')}) LIMIT 1`);

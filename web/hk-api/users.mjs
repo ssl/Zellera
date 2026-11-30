@@ -1,5 +1,5 @@
 import { urls } from '../cms/lib/html.mjs';
-import { intParam, likePrefix, sql, unixNow } from '../cms/lib/sql.mjs';
+import { barredAddress, intParam, likePrefix, sql, unixNow } from '../cms/lib/sql.mjs';
 import { COMMAND_SELECT, walletCurrencies } from '../cms/lib/commands.mjs';
 import { HK_API } from './index.mjs';
 import { badgeNameOrCode } from '../lib/badges.mjs';
@@ -331,9 +331,9 @@ const identity = async (req, res, ctx) => {
         WHERE u.id IN (SELECT d.player_id FROM player_devices d WHERE d.id = ${v.value}) AND u.id <> ${id}
         ORDER BY u.last_online_at DESC, u.id DESC LIMIT ${SHARED_LIMIT + 1}`)));
 
-  const ips = [...new Set([ipReg, ipCur].filter(Boolean))];
+  const byAddress = barredAddress([ipReg, ipCur]);
   const conds = [];
-  if (ips.length) conds.push(sql`b.barred_address IN (${sql.in(ips)})`);
+  if (byAddress) conds.push(byAddress);
   if (machine) conds.push(sql`b.barred_machine = ${machine}`);
   const bans = conds.length ? await ctx.db.query(sql`SELECT ${BAN_COLUMNS}, b.player_id, t.name AS username, b.barred_address, b.barred_machine,
       s.name AS staff_name

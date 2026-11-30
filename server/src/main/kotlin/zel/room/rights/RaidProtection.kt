@@ -18,9 +18,9 @@ class RaidProtection(
         level: Int,
         reply: Reply,
     ) {
-        if (roomId == 0 || roomId != playerRoom) return result(roomId, NOT_HERE, RaidSettings.DEFAULT, reply)
+        if (roomId == 0 || roomId != playerRoom) return refused(roomId, NOT_HERE, reply)
+        if (level < MANAGE_LEVEL) return refused(roomId, NO_RIGHTS, reply)
         val stored = store.raid(roomId) ?: RaidSettings.DEFAULT
-        if (level < MANAGE_LEVEL) return result(roomId, NO_RIGHTS, stored, reply)
         reply.send(RaidProtectionSettingsOutCodec, settings(roomId, stored))
     }
 
@@ -32,11 +32,11 @@ class RaidProtection(
         confirmed: Boolean,
         reply: Reply,
     ) {
-        if (roomId == 0 || roomId != playerRoom) return result(roomId, NOT_HERE, RaidSettings.DEFAULT, reply)
+        if (roomId == 0 || roomId != playerRoom) return refused(roomId, NOT_HERE, reply)
+        if (level < MANAGE_LEVEL) return refused(roomId, NO_RIGHTS, reply)
         val stored = store.raid(roomId) ?: RaidSettings.DEFAULT
         val code =
             when {
-                level < MANAGE_LEVEL -> NO_RIGHTS
                 !wanted.valid() -> INVALID
                 wanted.enabled && !stored.enabled && !confirmed -> CONFIRM
                 else -> SAVED
@@ -48,11 +48,18 @@ class RaidProtection(
         result(roomId, code, if (code == SAVED) wanted else stored, reply)
     }
 
+    private fun refused(
+        roomId: Int,
+        code: Int,
+        reply: Reply,
+    ) = result(roomId, code, RaidSettings.DEFAULT, reply, shown = false)
+
     private fun result(
         roomId: Int,
         code: Int,
         s: RaidSettings,
         reply: Reply,
+        shown: Boolean = true,
     ) = reply.send(
         RaidProtectionSettingsResultOutCodec,
         RaidProtectionSettingsResultOut(
@@ -65,8 +72,8 @@ class RaidProtection(
             s.guardEnabled,
             s.guardSeconds,
             s.guardSensitivity,
-            active(roomId),
-            lastRaid(roomId),
+            shown && active(roomId),
+            if (shown) lastRaid(roomId) else 0,
         ),
     )
 

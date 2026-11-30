@@ -6,6 +6,7 @@ import zel.game.players.Player
 import zel.protocol.generated.PetFigureUpdateOut
 import zel.protocol.generated.PetFigureUpdateOutCodec
 import zel.room.RoomScope
+import zel.room.RoomWrites
 import zel.room.tick.Audience
 import zel.room.tick.Lane
 import zel.room.unit.pet.PetStore.HorseLook
@@ -13,7 +14,8 @@ import zel.room.unit.pet.PetStore.HorseLook
 class HorseCare(
     private val pets: RoomPets,
     private val store: PetStore,
-    private val persist: (Runnable) -> Unit,
+    private val writes: RoomWrites,
+    private val inRoom: (Int, (RoomScope) -> Unit) -> Unit,
 ) {
     fun use(
         scope: RoomScope,
@@ -22,10 +24,11 @@ class HorseCare(
         item: Item,
     ): (() -> Unit)? {
         val (placed, horse) = ownHorse(scope, petId, playerId) ?: return null
-        val look = HorseGrooming.groomed(lookOf(horse), item.params, item.id) ?: return null
+        val before = lookOf(horse)
+        val look = HorseGrooming.groomed(before, item.params, item.id) ?: return null
         return {
             restyle(scope, placed, horse, look)
-            saveLook(look)
+            if (look.saddle && !before.saddle) saddle(scope, horse, playerId, item) else groom(scope, look)
         }
     }
 
@@ -45,22 +48,68 @@ class HorseCare(
         val (placed, horse) = ownHorse(scope, petId, player.profile.id) ?: return
         val look = lookOf(horse).takeIf { it.saddle } ?: return
         val saddle = pets.host.saddle(look.saddleDefinitionId) ?: return
-        val bare = look.copy(saddle = false)
-        restyle(scope, placed, horse, bare)
+        restyle(scope, placed, horse, look.copy(saddle = false))
         val playerId = player.profile.id
-        persist(
+        val roomId = scope.room.info.id
+        writes.write(
+            roomId,
             Runnable {
-                store
-                    .saveHorse(bare) { connection -> pets.host.newFurni(connection, playerId, saddle) }
-                    ?.let(player.inventory.furni::deliver)
+                val paid =
+                    store.unsaddle(horse.id, playerId, look.saddleDefinitionId, roomId) { connection ->
+                        pets.host.newFurni(connection, playerId, saddle)
+                    }
+                if (paid != null) player.inventory.furni.deliver(paid) else resync(roomId, horse)
             },
         )
     }
 
-    /** Saves the horse's figure and riding permission off the room lock. */
-    fun save(horse: HorsePet) = saveLook(lookOf(horse))
+    fun letRiders(
+        scope: RoomScope,
+        horse: HorsePet,
+    ) {
+        val roomId = scope.room.info.id
+        val open = horse.openToRiders
+        writes.write(roomId, Runnable { store.letRiders(horse.id, open, roomId) })
+    }
 
-    private fun saveLook(look: HorseLook) = persist(Runnable { store.saveHorse(look) })
+    private fun groom(
+        scope: RoomScope,
+        look: HorseLook,
+    ) {
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { store.groom(look, roomId) })
+    }
+
+    private fun saddle(
+        scope: RoomScope,
+        horse: HorsePet,
+        playerId: Int,
+        item: Item,
+    ) {
+        val roomId = scope.room.info.id
+        writes.write(
+            roomId,
+            Runnable {
+                if (store.saddle(horse.id, playerId, item.id, roomId)) return@Runnable
+                store
+                    .create { connection -> pets.host.newFurni(connection, playerId, item) }
+                    ?.let { refund -> pets.host.player(playerId)?.let { it.inventory.furni.deliver(refund) } }
+                resync(roomId, horse)
+            },
+        )
+    }
+
+    private fun resync(
+        roomId: Int,
+        horse: HorsePet,
+    ) {
+        val stored = store.saddleOf(horse.id) ?: return
+        inRoom(roomId) { scope ->
+            horse.saddled = stored > 0
+            if (stored > 0) horse.saddleDefinitionId = stored
+            pets.byId(scope, horse.id)?.takeIf { it.pet === horse }?.let { showFigure(scope, it, horse, lookOf(horse)) }
+        }
+    }
 
     private fun ownHorse(
         scope: RoomScope,

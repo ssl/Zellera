@@ -252,7 +252,7 @@ class PetCare(
         val horse = placed.pet as? HorsePet ?: return
         if (horse.userId != playerId) return
         horse.openToRiders = !horse.openToRiders
-        pets.horses.save(horse)
+        pets.horses.letRiders(scope, horse)
         val rider = placed.rider?.let { scope.room.units[it] } ?: return
         val riderId = (rider.kind as? UnitKind.Player)?.playerId
         if (!horse.openToRiders &&

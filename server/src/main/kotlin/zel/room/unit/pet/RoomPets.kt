@@ -71,7 +71,7 @@ class RoomPets(
     val football = PetFootball()
     val nests = PetNests(this, store, persist)
     val breeding = PlantBreeding(this, store, persist)
-    val horses = HorseCare(this, store, persist)
+    val horses = HorseCare(this, store, writes, inRoom)
     val jumps = HorseJumps(this, ::horseJumped)
 
     var care: PetCare? = null

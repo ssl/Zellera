@@ -136,38 +136,112 @@ class PetStore(
         }
     }
 
-    /** Saves the look and runs [alongside] in one transaction; null when nothing was saved. */
-    fun <T : Any> saveHorse(
+    fun groom(
         look: HorseLook,
-        alongside: (Connection) -> T?,
-    ): T? =
-        log.orFallback("saving horse ${look.id}", null) {
+        inRoom: Int,
+    ) {
+        log.orFallback("grooming horse ${look.id}", Unit) {
             dataSource.connection.use { connection ->
                 connection.allOrNothing {
-                    writeHorse(connection, look)
-                    alongside(connection)
+                    connection.write(COAT_SQL) {
+                        int(look.palette)
+                        int(look.id)
+                        int(inRoom)
+                    }
+                    ensureHorse(connection, look.id, inRoom)
+                    connection.write(MANE_SQL) {
+                        int(look.hairStyle)
+                        int(look.hairColor)
+                        int(look.id)
+                        int(inRoom)
+                    }
+                }
+            }
+        }
+    }
+
+    fun letRiders(
+        id: Int,
+        open: Boolean,
+        inRoom: Int,
+    ) {
+        log.orFallback("saving the riders of horse $id", Unit) {
+            dataSource.connection.use { connection ->
+                connection.allOrNothing {
+                    ensureHorse(connection, id, inRoom)
+                    connection.write(RIDERS_SQL) {
+                        boolean(open)
+                        int(id)
+                        int(inRoom)
+                    }
+                }
+            }
+        }
+    }
+
+    fun saddle(
+        id: Int,
+        ownerId: Int,
+        saddleDefinitionId: Int,
+        inRoom: Int,
+    ): Boolean =
+        log.orFallback("saddling horse $id", false) {
+            dataSource.connection.use { connection ->
+                connection.allOrNothing {
+                    ensureHorse(connection, id, inRoom)
+                    val saddled =
+                        connection.write(SADDLE_ON_SQL) {
+                            int(saddleDefinitionId)
+                            int(id)
+                            int(inRoom)
+                            int(ownerId)
+                        } == 1
+                    saddled.takeIf { it }
+                } ?: false
+            }
+        }
+
+    fun <T : Any> unsaddle(
+        id: Int,
+        ownerId: Int,
+        saddleDefinitionId: Int,
+        inRoom: Int,
+        payout: (Connection) -> T?,
+    ): T? =
+        log.orFallback("unsaddling horse $id", null) {
+            dataSource.connection.use { connection ->
+                connection.allOrNothing {
+                    val cleared =
+                        connection.write(SADDLE_OFF_SQL) {
+                            int(id)
+                            int(inRoom)
+                            int(ownerId)
+                            int(saddleDefinitionId)
+                        } == 1
+                    if (cleared) payout(connection) else null
                 }
             }
         }
 
-    fun saveHorse(look: HorseLook) {
-        log.orFallback("saving horse ${look.id}", Unit) {
-            dataSource.connection.use { connection -> connection.allOrNothing { writeHorse(connection, look) } }
+    fun saddleOf(id: Int): Int? =
+        log.orFallback("reading the saddle of horse $id", null) {
+            sql.select(SADDLE_OF_SQL, id).first { it.getInt(1) } ?: 0
         }
-    }
 
-    /** The coat is the pet's palette; mane, saddle and riders are the horse's own row. */
-    private fun writeHorse(
-        connection: Connection,
-        look: HorseLook,
-    ) {
-        connection.write(COAT_SQL) {
-            int(look.palette)
-            int(look.id)
+    fun <T : Any> create(make: (Connection) -> T?): T? =
+        log.orFallback("creating a furni", null) {
+            dataSource.connection.use { connection -> connection.allOrNothing { make(connection) } }
         }
-        val saddle = if (look.saddle) look.saddleDefinitionId else 0
-        val row = PetRows.HorseRow(look.id, look.hairStyle, look.hairColor, saddle, look.anyoneRides)
-        PetRows.saveHorse(connection, row)
+
+    private fun ensureHorse(
+        connection: Connection,
+        id: Int,
+        inRoom: Int,
+    ) {
+        connection.write(ENSURE_HORSE_SQL) {
+            int(id)
+            int(inRoom)
+        }
     }
 
     /** False when it was not theirs. */
@@ -252,7 +326,21 @@ class PetStore(
                 "SET pets.born_at = ?, monster_plants.dies_at = ?, monster_plants.is_dead = FALSE WHERE pets.id = ?"
         const val DEAD_SQL = "UPDATE monster_plants SET is_dead = TRUE WHERE pet_id = ? AND is_dead = FALSE"
         const val PLANT_BREED_SQL = "UPDATE monster_plants SET breedable = ?, allow_breeding = ? WHERE pet_id = ?"
-        const val COAT_SQL = "UPDATE pets SET race = ? WHERE id = ?"
+        const val COAT_SQL = "UPDATE pets SET race = ? WHERE id = ? AND room_id = ?"
+        const val ENSURE_HORSE_SQL =
+            "INSERT IGNORE INTO horses (pet_id) SELECT id FROM pets WHERE id = ? AND room_id = ?"
+        const val HORSE_IN_ROOM_SQL = "UPDATE horses JOIN pets ON pets.id = horses.pet_id SET"
+        const val MANE_SQL =
+            "$HORSE_IN_ROOM_SQL horses.mane_style = ?, horses.mane_tint = ? WHERE horses.pet_id = ? AND pets.room_id = ?"
+        const val RIDERS_SQL =
+            "$HORSE_IN_ROOM_SQL horses.open_to_riders = ? WHERE horses.pet_id = ? AND pets.room_id = ?"
+        const val SADDLE_ON_SQL =
+            "$HORSE_IN_ROOM_SQL horses.saddle_definition_id = ? WHERE horses.pet_id = ? AND pets.room_id = ? " +
+                "AND pets.player_id = ? AND horses.saddle_definition_id IS NULL"
+        const val SADDLE_OFF_SQL =
+            "$HORSE_IN_ROOM_SQL horses.saddle_definition_id = NULL WHERE horses.pet_id = ? AND pets.room_id = ? " +
+                "AND pets.player_id = ? AND horses.saddle_definition_id = ?"
+        const val SADDLE_OF_SQL = "SELECT saddle_definition_id FROM horses WHERE pet_id = ? LIMIT 1"
         const val DELETE_FURNI_SQL = "DELETE FROM furni WHERE id = ? AND player_id <=> ? LIMIT 1"
         const val DELETE_SQL = "DELETE FROM pets WHERE id = ? LIMIT 1"
         const val DELETE_BUILD_PASS_SQL = "DELETE FROM build_pass_furni WHERE furni_id = ?"

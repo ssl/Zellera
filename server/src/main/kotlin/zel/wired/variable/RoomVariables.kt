@@ -76,6 +76,7 @@ class RoomVariables(
     }
 
     override fun load(room: Room) {
+        reach.load(room)
         spaces[room] = VariableSpace(store.roomValues(room.info.id), clock())
         room.furni
             .all()

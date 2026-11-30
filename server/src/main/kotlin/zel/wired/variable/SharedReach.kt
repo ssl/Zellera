@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 class SharedReach(
     private val poster: RoomPoster,
     private val heardBack: (scope: RoomScope, sourceBoxId: Int, Collection<VariableChange>) -> Unit = { _, _, _ -> },
+    private val clock: () -> Long = System::currentTimeMillis,
     private val heard: (scope: RoomScope, sourceRoomId: Int, sourceBoxId: Int, Collection<VariableChange>) -> Unit,
 ) {
     private data class Source(
@@ -21,11 +22,19 @@ class SharedReach(
         val back: Boolean = false,
     )
 
+    private class Waiting(
+        var postedAt: Long,
+    ) {
+        val changes = LinkedHashMap<Holder, VariableChange>()
+    }
+
+    private val loaded = ConcurrentHashMap.newKeySet<Int>()
+
     private val references = ConcurrentHashMap<Room, ConcurrentHashMap<Int, Source>>()
 
     private val referrers = ConcurrentHashMap<Source, MutableSet<Room>>()
 
-    private val notices = ConcurrentHashMap<Notice, LinkedHashMap<Holder, VariableChange>>()
+    private val notices = ConcurrentHashMap<Notice, Waiting>()
 
     fun refer(
         room: Room,
@@ -42,7 +51,13 @@ class SharedReach(
         referrers.compute(source) { _, rooms -> (rooms ?: ConcurrentHashMap.newKeySet()).apply { add(room) } }
     }
 
+    fun load(room: Room) {
+        notices.keys.removeIf { it.roomId == room.info.id }
+        loaded += room.info.id
+    }
+
     fun unload(room: Room) {
+        loaded -= room.info.id
         references.remove(room)?.let { boxes -> boxes.values.toSet().forEach { unrefer(it, room) } }
         notices.keys.removeIf { it.roomId == room.info.id }
     }
@@ -72,20 +87,26 @@ class SharedReach(
         notice: Notice,
         change: VariableChange,
     ) {
-        var first = false
+        if (notice.roomId !in loaded) return
+        val now = clock()
+        var post = false
         notices.compute(notice) { _, held ->
-            val changes = held ?: LinkedHashMap<Holder, VariableChange>().also { first = true }
-            changes.merge(change.holder, change, ::merged)
-            changes
+            val waiting = held ?: Waiting(now).also { post = true }
+            if (now - waiting.postedAt >= STUCK_AFTER_MILLIS) {
+                waiting.postedAt = now
+                post = true
+            }
+            waiting.changes.merge(change.holder, change, ::merged)
+            waiting
         }
-        if (first && !poster.post(notice.roomId, 0) { scope -> drain(scope, notice) }) notices.remove(notice)
+        if (post && !poster.post(notice.roomId, 0) { scope -> drain(scope, notice) }) notices.remove(notice)
     }
 
     private fun drain(
         scope: RoomScope,
         notice: Notice,
     ) {
-        val changes = notices.remove(notice)?.values ?: return
+        val changes = notices.remove(notice)?.changes?.values ?: return
         if (notice.back) {
             heardBack(scope, notice.source.boxId, changes)
         } else {
@@ -104,5 +125,9 @@ class SharedReach(
                 else -> later.type
             }
         return later.copy(type = type, oldValue = earlier.oldValue)
+    }
+
+    private companion object {
+        const val STUCK_AFTER_MILLIS = 2_000L
     }
 }

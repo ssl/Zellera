@@ -131,7 +131,7 @@ object AllowedValueTable {
         ),
         "CommandBotIn" to listOf(
             AllowedField<CommandBotIn>("CommandBot.botId", AllowedRule.Lookup("bot", whole = false), true) { it.botId },
-            AllowedField<CommandBotIn>("CommandBot.skillType", AllowedRule.Values(setOf(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 12L, 14L, 24L, 25L)), false) { it.skillType },
+            AllowedField<CommandBotIn>("CommandBot.skillType", AllowedRule.Values(setOf(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 14L, 24L, 25L)), false) { it.skillType },
         ),
         "CompostPlantIn" to listOf(
             AllowedField<CompostPlantIn>("CompostPlant.petId", AllowedRule.Lookup("pet", whole = false), true) { it.petId },
@@ -205,7 +205,7 @@ object AllowedValueTable {
         ),
         "GetBotCommandConfigurationDataIn" to listOf(
             AllowedField<GetBotCommandConfigurationDataIn>("GetBotCommandConfigurationData.botId", AllowedRule.Lookup("bot", whole = false), true) { it.botId },
-            AllowedField<GetBotCommandConfigurationDataIn>("GetBotCommandConfigurationData.skillType", AllowedRule.Values(setOf(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 12L, 14L, 24L, 25L)), false) { it.skillType },
+            AllowedField<GetBotCommandConfigurationDataIn>("GetBotCommandConfigurationData.skillType", AllowedRule.Values(setOf(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 14L, 24L, 25L)), false) { it.skillType },
         ),
         "GetCatalogIndexIn" to listOf(
             AllowedField<GetCatalogIndexIn>("GetCatalogIndex.mODE", AllowedRule.Values(setOf("NORMAL", "BUILD_PASS")), false) { it.mODE },

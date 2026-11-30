@@ -90,7 +90,8 @@ class ContractRules(
     }
 
     private fun fits(rule: List<Term>): Boolean =
-        rule.size <= Contract.MAX_RULES && rule.all { it.amount in 1..Term.ceiling(it.credits) }
+        rule.size <= Contract.MAX_RULES &&
+            rule.all { it.amount in 1..Term.ceiling(it.credits) && it.extra.length <= Term.MAX_EXTRA }
 
     private fun badFurni(save: ContractSave): Boolean {
         val terms = save.give.orEmpty().flatten() + save.get.orEmpty()

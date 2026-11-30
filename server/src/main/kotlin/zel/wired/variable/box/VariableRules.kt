@@ -152,7 +152,9 @@ class VariableRules(
 
                 else -> {
                     val name = cleaned(settings.text)
-                    nameProblem(room, name, request.boxId) ?: SaveOutcome.Saved(settings.copy(text = name))
+                    nameProblem(room, name, request.boxId) ?: SaveOutcome.Saved(settings.copy(text = name)).also {
+                        variables.reach.refer(room, request.boxId, token)
+                    }
                 }
             }
         }

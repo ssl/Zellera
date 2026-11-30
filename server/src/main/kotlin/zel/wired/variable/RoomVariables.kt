@@ -44,6 +44,22 @@ class RoomVariables(
     /** Whether a shared box holds a value, as [hasValueOf] reads its settings; a reference takes its flags from it. */
     private val valued = ConcurrentHashMap<SharedKey, Boolean>()
 
+    val reach =
+        SharedReach(poster) { scope, sourceRoomId, sourceBoxId, changes ->
+            val room = scope.room
+            room.furni
+                .all()
+                .filter { Interactions.of(it.definition) == REFERENCE_BOX }
+                .sortedBy { it.id }
+                .filter { box ->
+                    val token = tokenOf(room, box)?.let(SharedToken::parse)
+                    token?.roomId == sourceRoomId && token.boxId == sourceBoxId
+                }.forEach { box ->
+                    val reference = definition(room, box) ?: return@forEach
+                    changes.forEach { raise(VariableOn(scope), it.copy(variableId = reference.id, boxId = box.id)) }
+                }
+        }
+
     private val pinned = ThreadLocal<Long>()
 
     private val stamp: () -> Long = { pinned.get() ?: clock() }
@@ -61,11 +77,16 @@ class RoomVariables(
 
     override fun load(room: Room) {
         spaces[room] = VariableSpace(store.roomValues(room.info.id), clock())
+        room.furni
+            .all()
+            .filter { Interactions.of(it.definition) == REFERENCE_BOX }
+            .forEach { box -> reach.refer(room, box.id, tokenOf(room, box)?.let(SharedToken::parse)) }
     }
 
     override fun unload(scope: RoomScope) {
         spaces.remove(scope.room)
         boxRevisions.remove(scope.room)
+        reach.unload(scope.room)
         writer.flush(scope.room.info.id)
     }
 
@@ -501,6 +522,7 @@ class RoomVariables(
         val boxId = box.id
         boxRevisions.merge(room, 1, Int::plus)
         space(room).homes.remove(boxId)
+        reach.refer(room, boxId, null)
         shared.remove(SharedKey(roomId, boxId))
         sources[SharedKey(roomId, boxId)] = false
         valued.remove(SharedKey(roomId, boxId))
@@ -541,23 +563,7 @@ class RoomVariables(
         old: Long?,
         new: Long?,
     ) {
-        val reached = spaces.keys.mapTo(HashSet()) { it.info.id } - sourceRoomId
-        reached.forEach { roomId ->
-            poster.post(roomId, 0) { scope ->
-                val room = scope.room
-                room.furni
-                    .all()
-                    .filter { Interactions.of(it.definition) == REFERENCE_BOX }
-                    .sortedBy { it.id }
-                    .filter { box ->
-                        val token = tokenOf(room, box)?.let(SharedToken::parse)
-                        token?.roomId == sourceRoomId && token.boxId == sourceBoxId
-                    }.forEach { box ->
-                        val reference = definition(room, box) ?: return@forEach
-                        raise(VariableOn(scope), VariableChange(reference.id, box.id, holder, origin, type, old, new))
-                    }
-            }
-        }
+        reach.changed(sourceRoomId, VariableChange("", sourceBoxId, holder, origin, type, old, new))
     }
 
     fun readFor(

@@ -52,6 +52,7 @@ class FurniPlacing(
             return FurniOut.error(scope, player, PlaceError.NotOwner)
         }
         val item = inventory.find(player, placement.itemId) ?: return
+        if (room.furni[item.id] != null) return FurniOut.error(scope, player, PlaceError.CantSetItem)
         if (Interactions.of(item.definition) == Interactions.POST_IT) return
         if (Interactions.of(item.definition) == ROOM_EFFECT || item.definition.name in DECORATIONS) {
             paint(scope, player, if (access.isRoomOwner) DoorCheck.OWNER else 0, item.id)
@@ -73,6 +74,7 @@ class FurniPlacing(
         val player = access.playerId
         if (!WallPosition.isValid(position) || room.units.ofPlayer(player) == null) return
         val item = inventory.find(player, itemId) ?: return
+        if (room.furni[item.id] != null) return FurniOut.error(scope, player, PlaceError.CantSetItem)
         if (Interactions.of(item.definition) != Interactions.POST_IT) return
         val pole = room.furni.all().any { Interactions.of(it.definition) == Interactions.STICKY_POLE }
         if (!access.mayPostNotes && !pole) return

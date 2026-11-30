@@ -48,7 +48,12 @@ class GameChests(
     private val filterText: (Int, String) -> String = { _, text -> text },
     private val later: (playerId: Int, job: Runnable) -> Unit = { _, job -> job.run() },
 ) : ChestHost {
-    private val onTables = ConcurrentHashMap<Int, OwnedFurni>()
+    private class OnTable(
+        val item: OwnedFurni,
+        val from: FurniStash,
+    )
+
+    private val onTables = ConcurrentHashMap<Int, OnTable>()
     private val turns = AtomicLong()
     private val queuedUpTo = ConcurrentHashMap<Int, Long>()
     private val failedUpTo = ConcurrentHashMap<Int, Long>()
@@ -107,8 +112,9 @@ class GameChests(
         playerId: Int,
         itemId: Int,
     ): Boolean {
-        val item = inventory(playerId)?.takeOut(itemId) ?: return false
-        onTables[item.id] = item
+        val inventory = inventory(playerId) ?: return false
+        val item = inventory.takeOut(itemId) ?: return false
+        onTables[item.id] = OnTable(item, inventory)
         return true
     }
 
@@ -117,7 +123,7 @@ class GameChests(
         itemIds: List<Int>,
     ) {
         val inventory = inventory(playerId)
-        itemIds.forEach { id -> onTables.remove(id)?.let { inventory?.put(it) } }
+        itemIds.forEach { id -> onTables.remove(id)?.takeIf { it.from === inventory }?.let { inventory?.put(it.item) } }
     }
 
     override fun refreshInventory(playerId: Int) = send(playerId, FurniListInvalidateOutCodec, FurniListInvalidateOut)
@@ -140,7 +146,7 @@ class GameChests(
                     stale += chestIds
                     putBackPaid(settlement)
                 } else {
-                    settlement.paid.forEach(onTables::remove)
+                    parked(settlement)
                     deliver(written.created)
                     paidOut(settlement, written.purses)
                 }
@@ -215,6 +221,14 @@ class GameChests(
     private fun putBackPaid(settlement: ChestSettlement) {
         if (settlement.paid.isEmpty()) return
         putBack(settlement.payerId, settlement.paid)
+        refreshInventory(settlement.payerId)
+    }
+
+    private fun parked(settlement: ChestSettlement) {
+        val inventory = inventory(settlement.payerId)
+        val elsewhere = settlement.paid.mapNotNull(onTables::remove).filter { it.from !== inventory }
+        if (inventory == null || elsewhere.isEmpty()) return
+        elsewhere.forEach { inventory.remove(it.item.id) }
         refreshInventory(settlement.payerId)
     }
 

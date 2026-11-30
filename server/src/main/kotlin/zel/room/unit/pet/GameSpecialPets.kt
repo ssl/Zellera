@@ -7,6 +7,7 @@ import zel.game.pets.Pet
 import zel.game.pets.PetBehaviour
 import zel.game.pets.PetBoxes
 import zel.game.pets.PetPackage
+import zel.game.pets.PetPackageNaming
 import zel.game.pets.PetsModule
 import zel.room.RoomScope
 import zel.room.furni.behaviour.special.SpecialPart
@@ -20,6 +21,14 @@ class GameSpecialPets(
     override val plants: Boolean get() = manager() != null
 
     override fun canHatch(pack: PetPackage): Boolean = manager()?.catalog?.kind(pack.petType) != null
+
+    override fun nameStatus(
+        playerId: Int,
+        name: String,
+    ): Int =
+        PetPackageNaming.check(name) { text ->
+            pets.host.player(playerId)?.let { pets.host.filter(it, text) } ?: pets.host.censor(text)
+        }
 
     override fun nestOf(pack: PetPackage): Item? =
         pack.nestItemName?.let {

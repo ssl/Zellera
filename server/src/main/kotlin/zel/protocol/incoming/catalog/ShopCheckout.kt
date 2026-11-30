@@ -15,7 +15,7 @@ import zel.game.catalog.PurchaseGate
 import zel.game.catalog.RoomBundles
 import zel.game.catalog.layouts.PageForm
 import zel.game.permissions.PlayerLimits
-import zel.game.pets.PetNameLimits
+import zel.game.pets.PetPackageNaming
 import zel.game.players.Player
 import zel.game.players.subscriptions.Subscription
 import zel.net.clients.ClientConnection
@@ -218,9 +218,7 @@ class ShopCheckout(
         val lines = extraData.split("\n").let { if (it.size == 1) it else it.dropLastWhile(String::isEmpty) }
         val petName = lines.firstOrNull().orEmpty()
         return lines.size == PetOrders.PARTS &&
-            petName.length in PetNameLimits.minimum..PetNameLimits.maximum &&
-            petName.codePoints().allMatch(Character::isLetterOrDigit) &&
-            petName.equals(services.wordFilter.filter(petName, payer), ignoreCase = true)
+            PetPackageNaming.check(petName) { services.wordFilter.filter(it, payer) } == PetPackageNaming.CLOSE_WIDGET
     }
 
     private fun sellRoomBundle(

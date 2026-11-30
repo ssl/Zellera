@@ -169,7 +169,7 @@ class PetFurni(
             return answer(scope, playerId, furniId)
         }
         if (hatching !== box && hatching !== petBox) return answer(scope, playerId, furniId)
-        val error = PetPackageNaming.validate(name, PetNameLimits.minimum, PetNameLimits.maximum)
+        val error = pets.nameStatus(playerId, name)
         if (error != PetPackageNaming.CLOSE_WIDGET) {
             val info = PetPackageNaming.info(error, name, PetNameLimits.minimum, PetNameLimits.maximum)
             return answer(scope, playerId, furniId, error, info)

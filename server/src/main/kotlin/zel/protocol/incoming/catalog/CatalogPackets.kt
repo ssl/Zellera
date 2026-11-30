@@ -1,6 +1,5 @@
 package zel.protocol.incoming.catalog
 
-import org.apache.commons.lang3.StringUtils
 import org.slf4j.LoggerFactory
 import zel.game.catalog.BalanceShortfall
 import zel.game.catalog.BuildPassMembership
@@ -16,6 +15,7 @@ import zel.game.catalog.TargetedOffer
 import zel.game.catalog.layouts.PageForm
 import zel.game.items.Item
 import zel.game.pets.PetNameLimits
+import zel.game.pets.PetPackageNaming
 import zel.game.players.subscriptions.ClubSettings
 import zel.game.players.subscriptions.Subscription
 import zel.net.clients.ClientConnection
@@ -304,19 +304,15 @@ class CatalogPackets(
         client: ClientConnection,
         petName: String,
     ) {
-        val min = PetNameLimits.minimum
-        val max = PetNameLimits.maximum
-        when {
-            petName.length < min -> CatalogReplies.petNameStatus(client, PetNameStatus.TOO_SHORT, min.toString())
-
-            petName.length > max -> CatalogReplies.petNameStatus(client, PetNameStatus.TOO_LONG, max.toString())
-
-            !StringUtils.isAlphanumeric(
-                petName,
-            ) -> CatalogReplies.petNameStatus(client, PetNameStatus.BAD_CHARACTER, petName)
-
-            else -> CatalogReplies.petNameStatus(client, PetNameStatus.OK, petName)
-        }
+        val (status, value) =
+            when (PetPackageNaming.check(petName) { services.wordFilter.filter(it, client.player) }) {
+                PetPackageNaming.NAME_TOO_SHORT -> PetNameStatus.TOO_SHORT to PetNameLimits.minimum.toString()
+                PetPackageNaming.NAME_TOO_LONG -> PetNameStatus.TOO_LONG to PetNameLimits.maximum.toString()
+                PetPackageNaming.CONTAINS_INVALID_CHARS -> PetNameStatus.BAD_CHARACTER to petName
+                PetPackageNaming.BAD_WORD -> PetNameStatus.BAD_WORD to petName
+                else -> PetNameStatus.OK to petName
+            }
+        CatalogReplies.petNameStatus(client, status, value)
     }
 
     @Suppress("ReturnCount") // each refusal answers a purchase failure

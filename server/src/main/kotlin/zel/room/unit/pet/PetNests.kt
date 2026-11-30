@@ -7,7 +7,6 @@ import zel.game.pets.PetAchievements
 import zel.game.pets.PetEvent
 import zel.game.pets.PetKind
 import zel.game.pets.PetMessages
-import zel.game.pets.PetNameLimits
 import zel.game.pets.PetPackageNaming
 import zel.game.pets.PetSituation
 import zel.game.players.Player
@@ -257,7 +256,7 @@ class PetNests(
         val nest = nestOf(scope, furniId)
         val name = rawName.trim()
         val pair = nest?.takeIf { it.asking }?.sitting?.map { it.pet.id }
-        val named = PetPackageNaming.validate(name, PetNameLimits.minimum, PetNameLimits.maximum)
+        val named = PetPackageNaming.check(name) { pets.host.filter(player, it) }
         val result =
             when {
                 nest == null || pair?.toSet() != setOf(petOneId, petTwoId) -> RESULT_PETS_MISSING

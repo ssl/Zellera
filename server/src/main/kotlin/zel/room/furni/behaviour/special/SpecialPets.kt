@@ -3,6 +3,7 @@ package zel.room.furni.behaviour.special
 import zel.game.items.Item
 import zel.game.pets.Pet
 import zel.game.pets.PetPackage
+import zel.game.pets.PetPackageNaming
 import zel.room.RoomScope
 import zel.room.map.Point
 
@@ -12,6 +13,11 @@ interface SpecialPets {
     val plants: Boolean get() = false
 
     fun canHatch(pack: PetPackage): Boolean = false
+
+    fun nameStatus(
+        playerId: Int,
+        name: String,
+    ): Int = PetPackageNaming.check(name) { it }
 
     fun nestOf(pack: PetPackage): Item? = null
 

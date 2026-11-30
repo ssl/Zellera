@@ -145,7 +145,13 @@ class RaidWatch(
         playerId: Int,
     ): Boolean {
         val player = online(playerId)
-        if (player != null && isNew(player)) return true
+        return (player != null && isNew(player)) || proven(watch, playerId)
+    }
+
+    private fun proven(
+        watch: Watch,
+        playerId: Int,
+    ): Boolean {
         val sameLine = setting(SAME_LINE_KEY, SAME_LINE_PLAYERS)
         val repeats =
             watch.lines.filter { it.playerId == playerId }.any { own ->
@@ -178,7 +184,6 @@ class RaidWatch(
             watch.recorded.clear()
         }
         watch.incidentUntil = now + setting(WINDOW_KEY, WINDOW_SECONDS)
-        suspects.filter { watch.recorded.add(it) }.forEach { note(scope, watch, it) }
         val settings = watch.settings
         if (!settings.enabled) {
             if (starting) tell(scope, SHADOW_ALERT)
@@ -192,7 +197,10 @@ class RaidWatch(
             tell(scope, ACTIVE_ALERT)
         }
         val ban = if (settings.actionType == BAN_ACTION) settings.banSeconds else null
-        suspects.filter { watch.handled.add(it) }.forEach { remove(scope, it, ban) }
+        suspects.filter { watch.handled.add(it) }.forEach { playerId ->
+            if (proven(watch, playerId) && watch.recorded.add(playerId)) note(scope, watch, playerId)
+            remove(scope, playerId, ban)
+        }
     }
 
     private fun note(

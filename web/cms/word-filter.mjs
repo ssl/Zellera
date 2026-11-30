@@ -7,7 +7,7 @@ const HOMOGLYPHS = new Map([
   ['а', 'a'], ['в', 'b'], ['с', 'c'], ['е', 'e'], ['н', 'h'], ['і', 'i'], ['ј', 'j'], ['к', 'k'],
   ['м', 'm'], ['о', 'o'], ['р', 'p'], ['ԛ', 'q'], ['т', 't'], ['у', 'y'], ['х', 'x'], ['ѕ', 's'],
 ]);
-const IGNORED = new Set([0x200b, 0x200c, 0x200d, 0x2060, 0xfeff, 0x00ad]);
+const IGNORED = /^[\p{Cf}\p{Mn}\p{Me}]$/u;
 
 const lowerUnit = (c) => {
   const l = c.toLowerCase();
@@ -31,7 +31,7 @@ const folded = (text) => {
   for (let i = 0; i < text.length;) {
     const codePoint = text.codePointAt(i);
     const width = codePoint > 0xffff ? 2 : 1;
-    if (!IGNORED.has(codePoint)) {
+    if (!IGNORED.test(String.fromCodePoint(codePoint))) {
       const read = plain(codePoint);
       if (read != null) {
         out += read;

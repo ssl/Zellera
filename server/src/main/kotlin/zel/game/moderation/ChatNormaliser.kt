@@ -37,7 +37,8 @@ object ChatNormaliser {
             'ѕ' to 's',
         )
 
-    private val ignored = setOf(0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD)
+    private val ignored =
+        setOf(Character.FORMAT.toInt(), Character.NON_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt())
 
     fun normalise(text: String): Folded {
         val out = StringBuilder(text.length)
@@ -46,7 +47,7 @@ object ChatNormaliser {
         while (i < text.length) {
             val codePoint = text.codePointAt(i)
             val width = Character.charCount(codePoint)
-            if (codePoint !in ignored) {
+            if (Character.getType(codePoint) !in ignored) {
                 val plain = read(codePoint, width)
                 if (plain != null) {
                     out.append(plain)

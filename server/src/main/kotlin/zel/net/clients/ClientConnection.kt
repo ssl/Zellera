@@ -69,6 +69,10 @@ class ClientConnection(
 
     val awaitsLogout: Boolean get() = !loggedOut.isDone
 
+    fun afterLogout(action: () -> Unit) {
+        loggedOut.whenComplete { _, _ -> action() }
+    }
+
     /** Null with encryption off or when already started, since each start costs RSA work. */
     @Synchronized
     fun startHandshake(): DiffieHellman? {

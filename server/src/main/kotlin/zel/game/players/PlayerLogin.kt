@@ -108,15 +108,16 @@ internal class PlayerLogin(
     }
 
     private fun olderSession(userId: Int): ClientConnection? =
-        services.clients
-            .onlinePlayer(userId)
-            ?.client
-            ?.takeIf { it.awaitsLogout }
+        listOfNotNull(
+            services.clients.onlinePlayer(userId)?.client,
+            services.clients.leaving(userId),
+            players.find(userId)?.client,
+        ).firstOrNull { it.awaitsLogout }
 
     /** A session still online logs out on its own packet lane, so none of its packets writes after the reload. */
     private fun loadPlayer(userId: Int): Player? {
         awaitDisconnectPersistence(userId)
-        services.clients.onlinePlayer(userId)?.let { online ->
+        (services.clients.onlinePlayer(userId) ?: players.find(userId))?.let { online ->
             services.clients.disconnect(online.client, CONCURRENT_LOGIN)
             online.disconnect()
             awaitDisconnectPersistence(userId)

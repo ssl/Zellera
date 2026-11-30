@@ -16,6 +16,7 @@ class ClientConnections(
 ) {
     private val open = ConcurrentHashMap<ChannelId, ClientConnection>()
     private val owners = ConcurrentHashMap<Int, ClientConnection>()
+    private val leaving = ConcurrentHashMap<Int, ClientConnection>()
 
     val connections: Collection<ClientConnection> get() = open.values
 
@@ -58,6 +59,8 @@ class ClientConnections(
 
     fun owner(playerId: Int): ClientConnection? = if (playerId <= 0) null else owners[playerId]
 
+    fun leaving(playerId: Int): ClientConnection? = leaving[playerId]?.takeIf { it.awaitsLogout }
+
     fun onlinePlayer(id: Int): Player? =
         owners[id]?.player?.takeIf { it.profile.id == id }
             ?: firstPlayer { it.profile.id == id }
@@ -74,11 +77,23 @@ class ClientConnections(
 
     private fun forget(channel: Channel) {
         channel.attr(ClientConnection.KEY).getAndSet(null)?.let { connection ->
-            connection.player?.profile?.let { release(it.id, connection) }
+            connection.player?.profile?.let {
+                leave(it.id, connection)
+                release(it.id, connection)
+            }
             connection.close()
         }
         channel.close()
         open.remove(channel.id())
+    }
+
+    private fun leave(
+        playerId: Int,
+        connection: ClientConnection,
+    ) {
+        if (playerId <= 0 || !connection.awaitsLogout) return
+        leaving[playerId] = connection
+        connection.afterLogout { leaving.remove(playerId, connection) }
     }
 
     private fun firstPlayer(match: (Player) -> Boolean): Player? =

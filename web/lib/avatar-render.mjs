@@ -186,7 +186,13 @@ export function parseFigure(figure) {
 const SHADES = { hh_human_body: { 215: 237, 205: 232, 204: 231, 153: 203 } };
 
 
-export function createAvatarRenderer({ readRenderLib, readAsset, readFiguredata, version = () => '' }) {
+export const AVATAR_LIB_MAX_BYTES = 64 * 1024 * 1024;
+export const avatarLibBytes = (env = process.env) => {
+  const n = Number(env.ZEL_WEB_AVATAR_LIB_BYTES);
+  return Number.isInteger(n) && n > 0 ? n : AVATAR_LIB_MAX_BYTES;
+};
+
+export function createAvatarRenderer({ readRenderLib, readAsset, readFiguredata, version = () => '', maxBytes = avatarLibBytes() }) {
   let data = null;
   let dataJob = null;
   let loadedVersion = null;
@@ -228,32 +234,49 @@ export function createAvatarRenderer({ readRenderLib, readAsset, readFiguredata,
   // A library that is not there (yet) is not remembered: the next render asks again, so an avatar is whole as soon as
   // its files arrive, without a restart.
   const loadLib = (name) => {
-    if (!libs.has(name)) {
-      const job = (async () => {
-        const buf = await readAsset(`${name}${bundleExtension()}`);
-        const files = buf && bundleFiles(buf);
-        const jsonName = files && [...files.keys()].find((k) => k.endsWith('.json'));
-        if (!jsonName) {
-          if (libs.get(name) === job) libs.delete(name);
-          return null;
-        }
-        const doc = JSON.parse(files.get(jsonName).toString('utf8'));
-        const sheet = doc.spritesheet;
-        const png = sheet?.meta?.image && files.get(sheet.meta.image) ? decodePng(files.get(sheet.meta.image)) : null;
-        const assets = new Map();
-        if (!png) return assets;
-        const prefix = doc.name ?? name;
-        for (const [assetName, a] of Object.entries(doc.assets ?? {})) {
-          const f = sheet.frames?.[`${prefix}_${a.source ?? assetName}`];
-          if (!f?.frame) continue;
-          const trim = f.trimmed && f.sourceSize ? { x: f.spriteSourceSize?.x ?? 0, y: f.spriteSourceSize?.y ?? 0, w: f.sourceSize.w, h: f.sourceSize.h } : null;
-          assets.set(assetName, { offsetX: a.x ?? 0, offsetY: a.y ?? 0, frame: f.frame, trim, sheet: png, flipH: Boolean(a.flipH), shades: SHADES[name] ?? null });
-        }
-        return assets;
-      })().catch((e) => { if (libs.get(name) === job) libs.delete(name); throw e; });
-      libs.set(name, job);
+    const held = libs.get(name);
+    if (held) {
+      libs.delete(name);
+      libs.set(name, held);
+      return held.job;
     }
-    return libs.get(name);
+    const lib = { job: null, bytes: 0 };
+    const job = (async () => {
+      const buf = await readAsset(`${name}${bundleExtension()}`);
+      const files = buf && bundleFiles(buf);
+      const jsonName = files && [...files.keys()].find((k) => k.endsWith('.json'));
+      if (!jsonName) {
+        if (libs.get(name) === lib) libs.delete(name);
+        return null;
+      }
+      const doc = JSON.parse(files.get(jsonName).toString('utf8'));
+      const sheet = doc.spritesheet;
+      const png = sheet?.meta?.image && files.get(sheet.meta.image) ? decodePng(files.get(sheet.meta.image)) : null;
+      const assets = new Map();
+      if (!png) return assets;
+      lib.bytes += png.rgba.length;
+      const prefix = doc.name ?? name;
+      for (const [assetName, a] of Object.entries(doc.assets ?? {})) {
+        const f = sheet.frames?.[`${prefix}_${a.source ?? assetName}`];
+        if (!f?.frame) continue;
+        const trim = f.trimmed && f.sourceSize ? { x: f.spriteSourceSize?.x ?? 0, y: f.spriteSourceSize?.y ?? 0, w: f.sourceSize.w, h: f.sourceSize.h } : null;
+        assets.set(assetName, { offsetX: a.x ?? 0, offsetY: a.y ?? 0, frame: f.frame, trim, sheet: png, flipH: Boolean(a.flipH), shades: SHADES[name] ?? null, lib });
+      }
+      return assets;
+    })().catch((e) => { if (libs.get(name) === lib) libs.delete(name); throw e; });
+    lib.job = job;
+    libs.set(name, lib);
+    return job;
+  };
+
+  const evict = () => {
+    let held = 0;
+    for (const lib of libs.values()) held += lib.bytes;
+    for (const [name, lib] of libs) {
+      if (held <= maxBytes) break;
+      held -= lib.bytes;
+      libs.delete(name);
+    }
   };
 
   const unpremultiplied = (c, a) => {
@@ -279,6 +302,7 @@ export function createAvatarRenderer({ readRenderLib, readAsset, readFiguredata,
         }
       }
       asset.image = { width, height, rgba };
+      asset.lib.bytes += rgba.length;
     }
     return asset.image;
   };
@@ -424,6 +448,7 @@ export function createAvatarRenderer({ readRenderLib, readAsset, readFiguredata,
     }
     const assets = new Map();
     const loaded = await Promise.all([...libNames].map(loadLib));
+    evict();
     // false: a library was missing, so the picture lacks parts and must not be kept
     const complete = loaded.every((lib) => lib != null);
     for (const lib of loaded) for (const [k, v] of lib ?? []) if (!assets.has(k)) assets.set(k, v);
@@ -490,6 +515,7 @@ export function createAvatarRenderer({ readRenderLib, readAsset, readFiguredata,
       }
       draw(out.rgba, out.width, out.height, img.image, img.x + dx + canvas.dx + canvas.regX, img.y + dy + canvas.dy, false, null);
     }
+    evict();
     return out;
   };
 

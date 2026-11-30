@@ -148,7 +148,7 @@ class JdbcChestStore(
     ): Pair<List<TransactionRow>, Int> = logs(listOf("room_id" to roomId), size, page)
 
     override fun transaction(id: Long): TransactionRow? {
-        val entry = sql.select("$ENTRIES WHERE id = ?") { long(id) }.first(::transactionRow) ?: return null
+        val entry = sql.select("$ENTRIES WHERE l.id = ?") { long(id) }.first(::transactionRow) ?: return null
         val furni =
             sql.select(ENTRY_FURNI) { long(id) }.rows { rs ->
                 val line = DetailLine(rs.getBoolean("is_wall"), rs.getInt("sprite_id"), rs.getInt("amount"))

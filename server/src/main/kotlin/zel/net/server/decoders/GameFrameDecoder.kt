@@ -5,6 +5,7 @@ import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.ByteToMessageDecoder
 import zel.net.WireLimits
 import zel.net.clients.ClientConnection
+import zel.net.server.ShuffleStage
 import zel.protocol.InboundFrame
 import zel.protocol.typed.ClientVersions
 
@@ -58,7 +59,7 @@ class GameFrameDecoder(
     private fun message(
         ctx: ChannelHandlerContext,
         wire: Int,
-    ): String? = ClientVersions.of(ctx.channel())?.incoming(wire)
+    ): String? = ClientVersions.of(ctx.channel())?.incoming(ShuffleStage.opened(ctx.channel(), wire))
 
     private fun reject(
         ctx: ChannelHandlerContext,

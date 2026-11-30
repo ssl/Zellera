@@ -1,8 +1,10 @@
 package zel.net.server
 
+import io.netty.channel.Channel
 import io.netty.channel.ChannelDuplexHandler
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.ChannelPromise
+import io.netty.util.AttributeKey
 import zel.protocol.InboundFrame
 import zel.protocol.typed.ClientVersions
 import zel.protocol.typed.WireFrame
@@ -13,6 +15,14 @@ class ShuffleStage(
     private val unknown: (wire: Int, strikes: Int) -> Unit,
 ) : ChannelDuplexHandler() {
     private var strikes = 0
+
+    override fun handlerAdded(ctx: ChannelHandlerContext) {
+        ctx.channel().attr(KEY).set(shuffle)
+    }
+
+    override fun handlerRemoved(ctx: ChannelHandlerContext) {
+        ctx.channel().attr(KEY).set(null)
+    }
 
     override fun channelRead(
         ctx: ChannelHandlerContext,
@@ -58,9 +68,15 @@ class ShuffleStage(
         ctx.write(WireFrame(copy, frame.name), promise)
     }
 
-    private companion object {
-        const val MASK = 0xFFFF
-        const val LENGTH_BYTES = 4
-        const val HEADER_BYTES = 6
+    companion object {
+        private const val MASK = 0xFFFF
+        private const val LENGTH_BYTES = 4
+        private const val HEADER_BYTES = 6
+        private val KEY: AttributeKey<PacketShuffle> = AttributeKey.valueOf("packet-shuffle")
+
+        fun opened(
+            channel: Channel,
+            wire: Int,
+        ): Int = channel.attr(KEY).get()?.opened(wire) ?: wire
     }
 }

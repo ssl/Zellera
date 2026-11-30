@@ -38,6 +38,7 @@ class VariableSide(
     addons: VariableAddons = VariableAddons.None,
     changeListeners: List<(VariableOn, VariableChange) -> Unit> = emptyList(),
     allowance: (Room) -> UsageAllowance = { UsageLimit.of(0) },
+    private val maxMenuHolders: () -> Int = { VariableMenu.MAX_HOLDERS },
 ) {
     private val built = AtomicReference<RoomVariables>()
     private val spaces: (Room) -> VariableSpace = { room -> checkNotNull(built.get()).space(room) }
@@ -82,7 +83,7 @@ class VariableSide(
         registry: RoomRegistry,
         masks: (Room) -> WiredMasks,
         levels: (Room) -> Map<Int, Int>,
-    ): VariablePackets = VariablePackets(registry, VariableMenu(variables, masks, rooms, store), levels)
+    ): VariablePackets = VariablePackets(registry, VariableMenu(variables, masks, rooms, store, maxMenuHolders), levels)
 
     fun permanentCounts(room: Room): Triple<Int, Int, Int> {
         val stored = variables.customs(room).filter { Availability.isStored(it.entry.availability) }

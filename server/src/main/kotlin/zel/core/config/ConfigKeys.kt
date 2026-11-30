@@ -26,6 +26,7 @@ import zel.room.rights.RaidWatch
 import zel.security.ClientCheck
 import zel.security.Suspicions
 import zel.wired.effect.user.CopyAllowance
+import zel.wired.variable.VariableMenu
 
 internal object ConfigKeys {
     private const val DEFAULT_GAME_PORT = 2096
@@ -475,6 +476,16 @@ internal object ConfigKeys {
         area("moderation") {
             string("caution.link", "Link a caution sends along; empty sends a plain ban notice instead.")
         }
+        wired()
+        area("furni") {
+            string(
+                "youtube.api_key",
+                "YouTube Data API key the TV playlists are listed with; empty leaves the TVs empty.",
+            )
+        }
+    }
+
+    private fun MutableList<ConfigKey>.wired() {
         area("wired") {
             int(
                 "monitor.usage_allowance",
@@ -488,11 +499,12 @@ internal object ConfigKeys {
                 default = CopyAllowance.MAX_LIVE,
                 description = "Place furni copies a room may hold at once; a reload of the room removes them.",
             )
-        }
-        area("furni") {
-            string(
-                "youtube.api_key",
-                "YouTube Data API key the TV playlists are listed with; empty leaves the TVs empty.",
+            int(
+                VariableMenu.MAX_HOLDERS_KEY.removePrefix("wired."),
+                default = VariableMenu.MAX_HOLDERS,
+                description =
+                    "Holders a permanent user variable may have before the variables menu gives it to nobody new; " +
+                        "only a player in the room can be given one there.",
             )
         }
     }

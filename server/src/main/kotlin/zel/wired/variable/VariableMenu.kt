@@ -39,6 +39,7 @@ class VariableMenu(
     private val masks: (Room) -> WiredMasks,
     private val rooms: () -> WiredRooms?,
     private val store: VariableStore,
+    private val maxHolders: () -> Int = { MAX_HOLDERS },
 ) {
     fun hash(
         scope: RoomScope,
@@ -456,13 +457,28 @@ class VariableMenu(
         val createsOrDeletes = entry.flags.canCreateAndDelete
         return when (request.action) {
             ACTION_SET -> variable.write(on, holder, value, ChangeOrigin.EXTERNAL)
-            ACTION_CREATE -> createsOrDeletes && variable.give(on, holder, value, true, ChangeOrigin.EXTERNAL)
+            ACTION_CREATE -> createsOrDeletes && give(on, variable, holder, value)
             ACTION_DELETE -> createsOrDeletes && variable.remove(on, holder, ChangeOrigin.EXTERNAL)
             else -> false
         }
     }
 
+    private fun give(
+        on: VariableOn,
+        variable: Variable,
+        holder: Holder,
+        value: Long,
+    ): Boolean {
+        val room = on.scope.room
+        val holders = variables.allHolders(room, variable)
+        val present = room.units.all().any { Holder.of(it) == holder }
+        val allowed = holder in holders || (present && holders.size < maxHolders())
+        return allowed && variable.give(on, holder, value, true, ChangeOrigin.EXTERNAL)
+    }
+
     companion object {
+        const val MAX_HOLDERS_KEY = "wired.variables.menu_holders.max"
+        const val MAX_HOLDERS = 1000
         private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss")
 
         /** A held value's time as the menu's windows show it. */

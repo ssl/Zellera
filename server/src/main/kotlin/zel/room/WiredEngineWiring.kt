@@ -50,6 +50,7 @@ import zel.wired.variable.GameValueTexts
 import zel.wired.variable.GameVariableFacts
 import zel.wired.variable.JdbcVariableStore
 import zel.wired.variable.VariableFrames
+import zel.wired.variable.VariableMenu
 import zel.wired.variable.VariableSide
 import zel.wired.variable.addon.AddonNeeds
 import zel.wired.variable.addon.ImportRows
@@ -209,6 +210,7 @@ internal class WiredEngineWiring(
             addons.addons,
             addons.changeListeners + scores.leaderboards::heard,
             { usage.usage(it).allowance },
+            { services.config.getInt(VariableMenu.MAX_HOLDERS_KEY, VariableMenu.MAX_HOLDERS) },
         )
     val chestBoxes = chests.boxes(variables.variables)
     val types =

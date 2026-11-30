@@ -349,7 +349,7 @@ class Rides(
         source: RoomFurni,
     ) {
         val destination = ride.destination
-        val partner = destination?.let { scope.room.furni[it.furniId] }?.takeIf { it.behaviour is DoorTeleport }
+        val partner = destination?.let { here(scope, it) }?.takeIf { it.behaviour is DoorTeleport }
         val partnerAnchor = partner?.anchor
         when {
             partner != null && partnerAnchor != null -> {
@@ -382,7 +382,7 @@ class Rides(
         ride: Ride,
     ) {
         val destination = ride.destination
-        val partner = destination?.let { scope.room.furni[it.furniId] }?.takeIf { it.behaviour is TileTeleport }
+        val partner = destination?.let { here(scope, it) }?.takeIf { it.behaviour is TileTeleport }
         val partnerAnchor = partner?.anchor
         when {
             partner != null && partnerAnchor != null -> {
@@ -515,6 +515,11 @@ class Rides(
         scope: RoomScope,
         ride: Ride,
     ): Boolean = scope.room.furni[ride.furniId]?.anchor == ride.anchor
+
+    private fun here(
+        scope: RoomScope,
+        destination: Destination,
+    ): RoomFurni? = scope.room.furni[destination.furniId].takeIf { destination.roomId == scope.room.info.id }
 
     private fun elsewhere(
         scope: RoomScope,

@@ -44,17 +44,6 @@ class ClientConnections(
         close(connection)
     }
 
-    fun disconnectAndAwaitLogout(
-        connection: ClientConnection,
-        reason: Int,
-        timeoutMillis: Long,
-    ): Boolean {
-        if (connection.channel.isActive) connection.send(DisconnectReason(reason))
-        val loggedOut = connection.closeAndAwaitLogout(timeoutMillis)
-        close(connection)
-        return loggedOut
-    }
-
     fun claim(
         playerId: Int,
         connection: ClientConnection,

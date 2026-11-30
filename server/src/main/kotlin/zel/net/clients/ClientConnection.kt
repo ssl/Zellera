@@ -2,7 +2,6 @@ package zel.net.clients
 
 import io.netty.channel.Channel
 import io.netty.util.AttributeKey
-import io.netty.util.concurrent.EventExecutor
 import org.slf4j.LoggerFactory
 import zel.ext.ExtensionBus
 import zel.game.LatencyTracker
@@ -16,8 +15,9 @@ import zel.protocol.outgoing.OutgoingMessage
 import zel.protocol.typed.ClientVersions
 import zel.protocol.typed.PacketWarnings
 import zel.util.monotonicMillis
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -61,7 +61,13 @@ class ClientConnection(
     private val cooldowns = Cooldowns()
     private val messengerStarted = AtomicBoolean()
     private val closed = AtomicBoolean()
-    private val loggedOut = CountDownLatch(1)
+    private val loggedOut = CompletableFuture<Boolean>()
+    private val heldPackets = ConcurrentLinkedQueue<Runnable>()
+
+    @Volatile
+    private var holdingPackets = false
+
+    val awaitsLogout: Boolean get() = !loggedOut.isDone
 
     /** Null with encryption off or when already started, since each start costs RSA work. */
     @Synchronized
@@ -98,26 +104,47 @@ class ClientConnection(
     fun close() {
         if (closed.getAndSet(true)) return
         channel.close()
-        try {
-            packetLane.execute(::logOut)
-        } catch (
-            @Suppress("SwallowedException") stopping: RejectedExecutionException, // the lane is stopping
-        ) {
-            logOut()
+        onLane(::logOut)
+    }
+
+    fun heldBack(packet: Runnable): Boolean {
+        if (!holdingPackets) return false
+        heldPackets += packet
+        return true
+    }
+
+    fun holdPacketsUntilLogout(
+        older: ClientConnection,
+        timeoutMillis: Long,
+        then: () -> Unit,
+    ) {
+        holdingPackets = true
+        older.loggedOut.completeOnTimeout(false, timeoutMillis, TimeUnit.MILLISECONDS).whenComplete { _, _ ->
+            onLane {
+                holdingPackets = false
+                try {
+                    then()
+                } finally {
+                    deliverHeld()
+                }
+            }
         }
     }
 
-    /** On its own lane it logs out inline, since a queued logout would wait on the caller. */
-    fun closeAndAwaitLogout(timeoutMillis: Long): Boolean {
-        val lane = packetLane
-        if (lane is EventExecutor && lane.inEventLoop()) {
-            closed.set(true)
-            channel.close()
-            logOut()
-            return true
+    private fun deliverHeld() {
+        while (!holdingPackets) {
+            (heldPackets.poll() ?: return).run()
         }
-        close()
-        return loggedOut.await(timeoutMillis, TimeUnit.MILLISECONDS)
+    }
+
+    private fun onLane(task: Runnable) {
+        try {
+            packetLane.execute(task)
+        } catch (
+            @Suppress("SwallowedException") stopping: RejectedExecutionException,
+        ) {
+            task.run()
+        }
     }
 
     @Suppress("TooGenericExceptionCaught") // channel already closed; a failed logout is logged
@@ -130,7 +157,7 @@ class ClientConnection(
                 log.error("logout of player {} failed", player.profile.id, failure)
             }
         } finally {
-            loggedOut.countDown()
+            loggedOut.complete(true)
         }
     }
 

@@ -31,7 +31,15 @@ class Login(
             return turnAway(client, refusal.name)
         }
         val ticket = ticketOf(client, rawTicket) ?: return
-        val player = sessions.start(client, ticket) ?: return
+        enter(client, ticket)
+    }
+
+    private fun enter(
+        client: ClientConnection,
+        ticket: String,
+    ) {
+        if (client.isClosed) return
+        val player = sessions.start(client, ticket) { enter(client, ticket) } ?: return
         burst.sendTo(client, player)
         followUps.run(client, player)
         clientCheck?.loggedIn(client)

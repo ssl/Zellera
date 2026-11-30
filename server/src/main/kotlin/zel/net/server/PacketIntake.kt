@@ -52,14 +52,16 @@ class PacketIntake(
         pool.acquire()
         pool.holdBytes(bytes)
         make(ctx, valve.handedOver(bytes))
-        try {
-            lane.execute {
+        val delivery =
+            Runnable {
                 try {
                     deliver(connection, msg)
                 } finally {
                     release(ctx, bytes)
                 }
             }
+        try {
+            lane.execute { if (connection?.heldBack(delivery) != true) delivery.run() }
         } catch (
             @Suppress("SwallowedException") stopping: RejectedExecutionException, // the server is stopping
         ) {

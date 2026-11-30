@@ -3,6 +3,7 @@ package zel.game.players
 import org.slf4j.LoggerFactory
 import zel.db.SqlFailure
 import zel.db.first
+import zel.net.clients.ClientConnection
 import zel.protocol.outgoing.handshake.DisconnectReason.Companion.CONCURRENT_LOGIN
 import zel.server.GameServices
 import java.util.concurrent.ConcurrentHashMap
@@ -10,7 +11,6 @@ import java.util.concurrent.Semaphore
 
 private val log = LoggerFactory.getLogger(PlayerLogin::class.java)
 
-private const val LOGOUT_WAIT_MILLIS = 10_000L
 private const val DEVICE_CHECK = "login.device.is_checked"
 internal const val TICKET_ADDRESS_KEY = "login.ticket.is_address_bound"
 private const val TICKET_ALIVE = "a.login_ticket_expires_at >= UNIX_TIMESTAMP()"
@@ -66,14 +66,17 @@ internal class PlayerLogin(
         sso: String,
         device: DeviceReading?,
     ): TicketLogin {
-        val reusable = services.config.getBoolean("login.ticket.is_reusable", false)
-        if (!reusable && !consumeSsoTicket(userId, filter, sso)) return TicketLogin.Unknown
         val release = waitTurn(userId)
         var admitted = false
         try {
-            val player = loadPlayer(userId) ?: return TicketLogin.Unknown
-            admitted = true
-            return TicketLogin.Admitted(player, device, release)
+            val older = olderSession(userId)
+            val reusable = services.config.getBoolean("login.ticket.is_reusable", false)
+            return when {
+                older != null && lookUp(BY_TICKET + filter, sso)?.playerId != userId -> TicketLogin.Unknown
+                older != null -> TicketLogin.Replacing(userId, device, older)
+                !reusable && !consumeSsoTicket(userId, filter, sso) -> TicketLogin.Unknown
+                else -> loadPlayer(userId)?.let { TicketLogin.Admitted(it, device, release) } ?: TicketLogin.Unknown
+            }.also { admitted = it is TicketLogin.Admitted }
         } finally {
             if (!admitted) release()
         }
@@ -100,15 +103,18 @@ internal class PlayerLogin(
         return if (differing.isEmpty()) null else TicketLogin.Refused(TicketLogin.Reason.DEVICE_MISMATCH, differing)
     }
 
+    private fun olderSession(userId: Int): ClientConnection? =
+        services.clients
+            .onlinePlayer(userId)
+            ?.client
+            ?.takeIf { it.awaitsLogout }
+
     /** A session still online logs out on its own packet lane, so none of its packets writes after the reload. */
     private fun loadPlayer(userId: Int): Player? {
         awaitDisconnectPersistence(userId)
         services.clients.onlinePlayer(userId)?.let { online ->
-            val older = online.client
-            val loggedOut =
-                older != null &&
-                    services.clients.disconnectAndAwaitLogout(older, CONCURRENT_LOGIN, LOGOUT_WAIT_MILLIS)
-            if (!loggedOut) online.disconnect()
+            services.clients.disconnect(online.client, CONCURRENT_LOGIN)
+            online.disconnect()
             awaitDisconnectPersistence(userId)
         }
         return readPlayer(userId)

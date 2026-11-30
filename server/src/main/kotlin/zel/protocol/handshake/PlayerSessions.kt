@@ -7,6 +7,7 @@ import zel.ext.ExtensionBus
 import zel.ext.ServerEvent
 import zel.game.OpeningHours
 import zel.game.OpeningHoursAccess
+import zel.game.players.DeviceReading
 import zel.game.players.Player
 import zel.game.players.Players
 import zel.game.players.TicketLogin
@@ -32,8 +33,13 @@ class PlayerSessions(
     fun start(
         client: ClientConnection,
         ticket: String,
+        afterHandOver: () -> Unit,
     ): Player? {
         val login = players.logIn(ticket, client.device, ClientAddress.of(client.channel))
+        if (login is TicketLogin.Replacing) {
+            handOver(client, login, afterHandOver)
+            return null
+        }
         if (login !is TicketLogin.Admitted) {
             if (login is TicketLogin.Refused) turnAway(client, login) else log.warn(UNKNOWN_TICKET)
             clients.failedTickets.record(ClientAddress.of(client.channel))
@@ -41,15 +47,8 @@ class PlayerSessions(
             return null
         }
         val player = login.player
-        val from = ClientAddress.of(client.channel)
-        if (crowd.refuses(player.profile.id, login.device, from, players.all)) {
-            log.info(
-                "login of player {} from {} turned away: too many players online from there",
-                player.profile.id,
-                from,
-            )
+        if (crowded(client, player.profile.id, login.device)) {
             login.release()
-            clients.close(client)
             return null
         }
         try {
@@ -65,6 +64,30 @@ class PlayerSessions(
         login.device?.let { players.loggedInFrom(player, it) }
         ExtensionBus.event(ServerEvent.LoggedIn(player.profile.id))
         return player
+    }
+
+    private fun handOver(
+        client: ClientConnection,
+        login: TicketLogin.Replacing,
+        then: () -> Unit,
+    ) {
+        if (crowded(client, login.playerId, login.device)) return
+        log.info("Player {} logs in again; the older session is closed first", login.playerId)
+        client.holdPacketsUntilLogout(login.older, LOGOUT_WAIT_MILLIS, then)
+        clients.disconnect(login.older, DisconnectReason.CONCURRENT_LOGIN)
+        login.older.close()
+    }
+
+    private fun crowded(
+        client: ClientConnection,
+        playerId: Int,
+        device: DeviceReading?,
+    ): Boolean {
+        val from = ClientAddress.of(client.channel)
+        if (!crowd.refuses(playerId, device, from, players.all)) return false
+        log.info("login of player {} from {} turned away: too many players online from there", playerId, from)
+        clients.close(client)
+        return true
     }
 
     /** Names the pieces that differ, never what they hold. */
@@ -122,6 +145,7 @@ class PlayerSessions(
 
     private companion object {
         val log: Logger = LoggerFactory.getLogger(PlayerSessions::class.java)
+        const val LOGOUT_WAIT_MILLIS = 10_000L
         const val UNKNOWN_TICKET = "Login with an unknown ticket; connection closed"
     }
 }

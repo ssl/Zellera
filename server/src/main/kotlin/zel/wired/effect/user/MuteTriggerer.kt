@@ -29,7 +29,7 @@ class MuteTriggerer(
     companion object {
         const val FRESH_MINUTES = 5
         const val MIN_MINUTES = 1
-        const val MAX_MINUTES = 1440
+        const val MAX_MINUTES = 10
         const val WHISPER_STYLE = 34
     }
 }

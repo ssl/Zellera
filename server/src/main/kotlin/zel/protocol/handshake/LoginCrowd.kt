@@ -23,7 +23,10 @@ class LoginCrowd(
         }
         val perAddress = limit(ADDRESS_KEY, PER_ADDRESS)
         if (perAddress <= 0 || IpLiteral.isLoopback(address)) return false
-        return others.count { other -> other.client?.let { ClientAddress.of(it.channel) } == address } >= perAddress
+        val line = IpLiteral.subscriber(address)
+        return others.count { other ->
+            other.client?.let { IpLiteral.subscriber(ClientAddress.of(it.channel)) } == line
+        } >= perAddress
     }
 
     private fun limit(

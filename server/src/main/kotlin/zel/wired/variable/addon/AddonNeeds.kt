@@ -22,4 +22,5 @@ class AddonNeeds(
     val team: (RoomScope, Int) -> Int?,
     val codeOfBase: (Int) -> String?,
     val roomLog: (Room, RoomLog.Line) -> Unit = { _, _ -> },
+    val filterText: (Int, String) -> String = { _, text -> text },
 )

@@ -94,7 +94,7 @@ internal class WiredEngineWiring(
             maxNetworks = { services.config.getInt(LINK_NETWORKS_KEY, LinkDialog.DEFAULT_MAX_NETWORKS) },
         )
     val linkFurni = LinkFurni(linkDialog, services.persist)
-    private val speakers = LinkSpeakers { room, furni -> boxForms.get()?.settings(room, furni) }
+    private val speakers = LinkSpeakers(::censored) { room, furni -> boxForms.get()?.settings(room, furni) }
     private val messages = LinkMessages(wired, poster, networks, speakers::heard)
     private val signals = SignalBoxes(wired, SignalRouter(wired), messages, VariableFrames { variables.variables })
     val chests =
@@ -109,7 +109,7 @@ internal class WiredEngineWiring(
                 services.wiredEarnings,
                 services.progress,
                 poster,
-                ::chestText,
+                ::savedText,
                 services::progressLater,
             ),
             wired,
@@ -172,6 +172,7 @@ internal class WiredEngineWiring(
                 { scope, playerId -> variables.facts.team(scope, playerId)?.color },
                 { base -> services.definitions(base)?.let { Interactions.of(it) } },
                 ::roomLog,
+                ::savedText,
             ),
         )
     val variables: VariableSide =
@@ -273,10 +274,12 @@ internal class WiredEngineWiring(
             ?.timezone
             .orEmpty()
 
-    private fun chestText(
+    private fun savedText(
         playerId: Int,
         text: String,
     ): String = services.wordFilter()?.filter(text, services.clients.onlinePlayer(playerId)) ?: text
+
+    private fun censored(text: String): String = services.wordFilter()?.filter(text, null) ?: text
 
     private fun delayedCap(): Int = services.config.getInt(DELAYED_LIMIT_KEY, DelayQueue.MAX_WAITING)
 

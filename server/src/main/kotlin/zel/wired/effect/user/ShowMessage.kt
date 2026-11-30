@@ -56,7 +56,7 @@ class ShowMessage(
     private fun filled(
         firing: Firing,
         unit: RoomUnit,
-    ) = texts.fill(firing, unit, settings.text).trimEnd(' ')
+    ) = texts.shown(firing, unit, settings.text, host::censor).trimEnd(' ')
 
     companion object {
         const val VISIBILITY = 0

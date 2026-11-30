@@ -19,6 +19,7 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 class LinkSpeakers(
+    private val censor: (String) -> String = { it },
     private val forms: BoxSettingsSource,
 ) {
     private val lastFlip = Collections.synchronizedMap(WeakHashMap<RoomFurni, Long>())
@@ -35,7 +36,7 @@ class LinkSpeakers(
             .forEach { furni ->
                 val speaker = LinkSpeaker(furni.id, forms.settings(room, furni) ?: return@forEach)
                 val text = text(speaker, linkId, mail)
-                if (text != null) say(scope, furni, text)
+                if (text != null) say(scope, furni, censor(text))
             }
     }
 

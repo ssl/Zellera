@@ -53,7 +53,7 @@ internal class WiredEffectWiring(
                         { services.config.getInt(WIRED_TELEPORT_KEY, Teleports.LAND_MILLIS.toInt()).toLong() },
                         RewardLog(services.dataSource),
                         { services.config.getInt(CopyAllowance.MAX_LIVE_KEY, CopyAllowance.MAX_LIVE) },
-                    ),
+                    ) { services.wordFilter()?.filter(it, null) ?: it },
                 ),
                 core.unitsOnTiles,
                 wired.wired,

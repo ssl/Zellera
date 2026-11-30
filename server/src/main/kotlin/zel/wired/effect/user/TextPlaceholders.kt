@@ -19,6 +19,16 @@ class TextPlaceholders(
         return Placeholders.replace(text, PATTERN, values.mapValues { Placeholders.cap(it.value) })
     }
 
+    fun shown(
+        firing: Firing,
+        receiver: RoomUnit?,
+        text: String,
+        censor: (String) -> String,
+    ): String {
+        val filled = fill(firing, receiver, text)
+        return if (filled == text) filled else censor(filled)
+    }
+
     private fun values(firing: Firing): Map<String, String> {
         val said = (firing.event as? RoomEvent.Says)?.text
         val signal = firing.signal

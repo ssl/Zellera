@@ -43,7 +43,8 @@ class VariableAddonSide(
 
     val changeListeners: List<(VariableOn, VariableChange) -> Unit> = listOf(fx::changed)
 
-    val validations: Map<String, BoxValidation> = VariableAddonRules(variables, fx, webApi).validations
+    val validations: Map<String, BoxValidation> =
+        VariableAddonRules(variables, fx, webApi, needs.filterText).validations
 
     val parts: List<RoomPart> = listOf(apiNames, fx, webApi)
 

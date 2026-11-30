@@ -36,6 +36,7 @@ class GameUserEffects(
         val teleportLandMillis: () -> Long = { Teleports.LAND_MILLIS },
         val rewards: RewardLog? = null,
         val maxCopies: () -> Int = { CopyAllowance.MAX_LIVE },
+        val censor: (String) -> String = { it },
     )
 
     /** Kept apart from the box so a rebuilt box keeps its count; dropped when the box's room unloads. */
@@ -74,6 +75,8 @@ class GameUserEffects(
         val roomId = scope.room.info.id
         services.persist(Runnable { rights.mute(roomId, playerId, ends) })
     }
+
+    override fun censor(text: String): String = services.censor(text)
 
     override fun wake(
         scope: RoomScope,

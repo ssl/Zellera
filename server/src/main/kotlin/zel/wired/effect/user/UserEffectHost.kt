@@ -24,6 +24,8 @@ interface UserEffectHost {
         minutes: Int,
     ) {}
 
+    fun censor(text: String): String = text
+
     fun wake(
         scope: RoomScope,
         unit: RoomUnit,

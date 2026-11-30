@@ -44,7 +44,7 @@ class KickUser(
         unit: RoomUnit,
     ) {
         if (settings.text.isEmpty()) return
-        val text = texts.fill(firing, unit, settings.text)
+        val text = texts.shown(firing, unit, settings.text, host::censor)
         UnitSpeech.whisper(firing.scope, unit, unit, text, WHISPER_STYLE)
     }
 

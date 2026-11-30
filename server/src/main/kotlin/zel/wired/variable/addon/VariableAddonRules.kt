@@ -14,12 +14,13 @@ class VariableAddonRules(
     private val variables: () -> RoomVariables,
     private val fx: VariableFx,
     private val webApi: WebApiBoxes,
+    private val filterText: (Int, String) -> String = { _, text -> text },
 ) {
     val validations: Map<String, BoxValidation> =
         buildMap {
             put(AddonCodes.SHARE, BoxValidation { _, settings -> SaveOutcome.Saved(ticks(settings).copy(text = "")) })
             put(AddonCodes.IMPORT, BoxValidation { _, settings -> SaveOutcome.Saved(ticks(settings).copy(text = "")) })
-            put(AddonCodes.TEXT_CONNECTOR, BoxValidation { _, settings -> connector(settings) })
+            put(AddonCodes.TEXT_CONNECTOR, BoxValidation.fromRequest { s, r -> connector(s, r.saverId) })
             put(AddonCodes.LEVEL_UP, BoxValidation { _, settings -> levelUp(settings) })
             put(AddonCodes.TEXT_OUTPUT, BoxValidation { room, settings -> textOutput(room, settings) })
             put(AddonCodes.TEXT_INPUT, BoxValidation { room, settings -> textInput(room, settings) })
@@ -30,11 +31,14 @@ class VariableAddonRules(
     private fun ticks(settings: BoxSettings): BoxSettings =
         settings.copy(ints = settings.ints.map { if (it != 0) 1 else 0 })
 
-    private fun connector(settings: BoxSettings): SaveOutcome =
+    private fun connector(
+        settings: BoxSettings,
+        saverId: Int,
+    ): SaveOutcome =
         if (settings.text.length > MAX_CONNECTOR_TEXT) {
             SaveOutcome.Invalid(SaveChecks.TOO_MUCH_TEXT)
         } else {
-            SaveOutcome.Saved(settings)
+            SaveOutcome.Saved(settings.copy(text = filterText(saverId, settings.text)))
         }
 
     private fun levelUp(settings: BoxSettings): SaveOutcome {

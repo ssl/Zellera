@@ -20,10 +20,9 @@ interface TableFurni {
 
     fun refreshInventory(playerId: Int)
 
-    /** Queued behind the room's earlier chest writes; a failure returns paid furni and runs [undo]. */
     fun settle(
         roomId: Int,
         settlement: ChestSettlement,
-        undo: (RoomScope) -> Unit,
+        settled: (RoomScope, ChestSettlement.Outcome) -> Unit,
     )
 }

@@ -48,4 +48,14 @@ class ChestSettlement(
         val created: List<Pair<Int, T>>,
         val purses: Map<Int, Int>,
     )
+
+    data class Stored(
+        val credits: Int,
+        val furni: List<StoredFurni>,
+    )
+
+    data class Outcome(
+        val written: Boolean,
+        val stored: Map<Int, Stored>,
+    )
 }

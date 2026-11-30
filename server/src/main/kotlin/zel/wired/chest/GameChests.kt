@@ -52,6 +52,7 @@ class GameChests(
     private val turns = AtomicLong()
     private val queuedUpTo = ConcurrentHashMap<Int, Long>()
     private val failedUpTo = ConcurrentHashMap<Int, Long>()
+    private val stale = ConcurrentHashMap.newKeySet<Int>()
 
     override fun isOnline(playerId: Int): Boolean = clients.onlinePlayer(playerId) != null
 
@@ -124,7 +125,7 @@ class GameChests(
     override fun settle(
         roomId: Int,
         settlement: ChestSettlement,
-        undo: (RoomScope) -> Unit,
+        settled: (RoomScope, ChestSettlement.Outcome) -> Unit,
     ) {
         val chestIds = settlement.chests.map { it.rowId }.distinct()
         val turn = turns.incrementAndGet()
@@ -136,17 +137,44 @@ class GameChests(
                 val written = if (afterFailure) null else written(settlement)
                 if (written == null) {
                     chestIds.forEach { id -> queuedUpTo[id]?.let { last -> failedUpTo.merge(id, last, ::maxOf) } }
+                    stale += chestIds
                     putBackPaid(settlement)
-                    poster.post(roomId, 0, undo)
                 } else {
                     settlement.paid.forEach(onTables::remove)
                     deliver(written.created)
                     paidOut(settlement, written.purses)
                 }
-                chestIds.forEach { id -> if (queuedUpTo.remove(id, turn)) failedUpTo.remove(id) }
+                val behind = chestIds.filter { it in stale }
+                val drained = chestIds.filter { id -> drained(id, turn) }
+                val stored = stored(behind.filter { it in drained })
+                poster.post(roomId, 0) { scope ->
+                    val current = stored.filterKeys { queuedUpTo[it] == null }
+                    stale -= current.keys
+                    settled(scope, ChestSettlement.Outcome(written != null, current))
+                }
             },
         )
     }
+
+    private fun drained(
+        chestId: Int,
+        turn: Long,
+    ): Boolean {
+        val last = queuedUpTo.remove(chestId, turn)
+        if (last) failedUpTo.remove(chestId)
+        return last
+    }
+
+    private fun stored(chestIds: List<Int>): Map<Int, ChestSettlement.Stored> =
+        try {
+            chestIds.associateWith { id ->
+                store.chest(id)?.let { ChestSettlement.Stored(it.credits, it.furni) }
+                    ?: ChestSettlement.Stored(0, emptyList())
+            }
+        } catch (e: SQLException) {
+            log.error("stored contents of chests {} could not be read", chestIds, e)
+            emptyMap()
+        }
 
     /** Holds the online receivers' wallets lowest id first; null, logged, on failure. */
     @Suppress("TooGenericExceptionCaught") // whatever stops the write, nothing of the move stands

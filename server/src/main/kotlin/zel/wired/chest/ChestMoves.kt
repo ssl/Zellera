@@ -69,20 +69,7 @@ class ChestMoves(
                 payouts.toList(),
                 payerId,
             )
-
-        internal fun reversal(): List<Reversal> =
-            deltas.values.map {
-                Reversal(it.chest.id, it.deposited.toList(), it.withdrawn.toList(), it.creditsIn, it.creditsOut)
-            }
     }
-
-    class Reversal(
-        val chestId: Int,
-        val deposited: List<StoredFurni>,
-        val withdrawn: List<StoredFurni>,
-        val creditsIn: Int,
-        val creditsOut: Int,
-    )
 
     fun moves(): Moves = Moves()
 
@@ -141,9 +128,10 @@ class ChestMoves(
         type: Int,
         definition: String,
         actorId: Int,
+        answer: (RoomScope, Boolean) -> Unit = { _, _ -> },
     ) {
         record(scope, moves, type, definition, actorId)
-        settle(scope, listOf(moves))
+        settle(scope, listOf(moves), answer)
     }
 
     fun record(
@@ -157,29 +145,31 @@ class ChestMoves(
         moves.all().forEach { delta -> chests.shown(scope, delta.furni, delta.chest) }
     }
 
-    /** A failed write takes every move back, the last first. */
     private fun settle(
         scope: RoomScope,
         all: List<Moves>,
+        answer: (RoomScope, Boolean) -> Unit = { _, _ -> },
     ) {
         val settlement = all.map { it.settlement() }.reduce(ChestSettlement::plus)
-        val reversals = all.flatMap { it.reversal() }.reversed()
-        host.settle(scope.room.info.id, settlement) { inner -> reverse(inner, reversals) }
+        host.settle(scope.room.info.id, settlement) { inner, outcome ->
+            outcome.stored.forEach { (rowId, stored) -> refresh(inner, rowId, stored) }
+            answer(inner, outcome.written)
+        }
     }
 
-    private fun reverse(
+    private fun refresh(
         scope: RoomScope,
-        reversals: List<Reversal>,
+        rowId: Int,
+        stored: ChestSettlement.Stored,
     ) {
-        reversals.forEach { back ->
-            val (_, chest) = chests.inRoom(scope.room, back.chestId) ?: return@forEach
-            chest.furni.removeAll(back.deposited.toSet())
-            chest.furni += back.withdrawn.filterNot { it in chest.furni }
-            chest.credits = (chest.credits - back.creditsIn + back.creditsOut).coerceAtLeast(0)
-        }
-        reversals.map { it.chestId }.distinct().forEach { id ->
-            chests.inRoom(scope.room, id)?.let { (furni, chest) -> chests.shown(scope, furni, chest) }
-        }
+        val chest = chests.known(rowId) ?: return
+        chest.credits = stored.credits
+        chest.furni.clear()
+        chest.furni += stored.furni
+        val (furni, shown) = chests.inRoom(scope.room, chest.id) ?: return
+        if (shown !== chest) return
+        chests.shown(scope, furni, chest)
+        chests.viewers(scope.room, chest.id).forEach { playerId -> chests.sendContents(scope, playerId, chest) }
     }
 
     private fun row(

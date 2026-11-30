@@ -100,15 +100,17 @@ class ChestWithdrawals(
         val set = moves.moves()
         moves.takeFurni(set.of(pair), found)
         set.deliver(playerId, found)
-        moves.finish(scope, set, TransactionRow.MANUAL, "", playerId)
-        success(scope, playerId)
-        scope.out.send(
-            Lane.Now,
-            Audience.Player(playerId),
-            ItemsChestContentsUpdatedOutCodec,
-            TableWire.contentsUpdated(pair.second, found.map { it.slotId }, emptyList()),
-        )
-        tell(scope, playerId, pair)
+        moves.finish(scope, set, TransactionRow.MANUAL, "", playerId) { inner, written ->
+            if (!written) return@finish refused(inner, playerId, pair.second)
+            success(inner, playerId)
+            inner.out.send(
+                Lane.Now,
+                Audience.Player(playerId),
+                ItemsChestContentsUpdatedOutCodec,
+                TableWire.contentsUpdated(pair.second, found.map { it.slotId }, emptyList()),
+            )
+            tell(inner, playerId, pair)
+        }
     }
 
     private fun credits(
@@ -120,15 +122,26 @@ class ChestWithdrawals(
         val set = moves.moves()
         moves.takeCredits(set.of(pair), amount)
         set.payout(playerId, amount, WiredCreditEarnings.PURSE)
-        moves.finish(scope, set, TransactionRow.MANUAL, "", playerId)
-        scope.out.send(
-            Lane.Now,
-            Audience.Player(playerId),
-            CoinsChestContentsOutCodec,
-            CoinsChestContentsOut(pair.second.id, pair.second.credits, true),
-        )
-        success(scope, playerId)
-        tell(scope, playerId, pair)
+        moves.finish(scope, set, TransactionRow.MANUAL, "", playerId) { inner, written ->
+            if (!written) return@finish refused(inner, playerId, pair.second)
+            inner.out.send(
+                Lane.Now,
+                Audience.Player(playerId),
+                CoinsChestContentsOutCodec,
+                CoinsChestContentsOut(pair.second.id, pair.second.credits, true),
+            )
+            success(inner, playerId)
+            tell(inner, playerId, pair)
+        }
+    }
+
+    private fun refused(
+        scope: RoomScope,
+        playerId: Int,
+        chest: Chest,
+    ) {
+        empty(scope, playerId)
+        chests.sendContents(scope, playerId, chest)
     }
 
     private fun success(

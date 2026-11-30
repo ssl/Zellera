@@ -1,5 +1,8 @@
 package zel.wired.chest
 
+import zel.protocol.generated.CoinsChestContentsOut
+import zel.protocol.generated.CoinsChestContentsOutCodec
+import zel.protocol.generated.ItemsChestContentsChunkOutCodec
 import zel.protocol.generated.ObjectDataUpdateOut
 import zel.protocol.generated.ObjectDataUpdateOutCodec
 import zel.room.Room
@@ -165,6 +168,11 @@ class RoomChests(
         chestId: Int,
     ): Boolean = looks(room).viewers[chestId].orEmpty().isNotEmpty()
 
+    fun viewers(
+        room: Room,
+        chestId: Int,
+    ): List<Int> = looks(room).viewers[chestId].orEmpty().toList()
+
     fun markShown(
         room: Room,
         playerId: Int,
@@ -251,6 +259,20 @@ class RoomChests(
         ObjectDataUpdateOutCodec,
         ObjectDataUpdateOut(furni.id.toString(), FurniWire.stuff(furni)),
     )
+
+    fun sendContents(
+        scope: RoomScope,
+        playerId: Int,
+        chest: Chest,
+    ) {
+        val to = Audience.Player(playerId)
+        if (chest.isCoins) {
+            val coins = CoinsChestContentsOut(chest.id, chest.credits, false)
+            scope.out.send(Lane.Now, to, CoinsChestContentsOutCodec, coins)
+        } else {
+            TableWire.chunks(chest).forEach { scope.out.send(Lane.Now, to, ItemsChestContentsChunkOutCodec, it) }
+        }
+    }
 
     fun save(
         roomId: Int,

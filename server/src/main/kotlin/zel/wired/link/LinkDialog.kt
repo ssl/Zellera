@@ -3,7 +3,7 @@ package zel.wired.link
 /** Each operation asks about the Link itself first (the room knows it), then what was typed, then the store. */
 class LinkDialog(
     private val store: LinkStore,
-    private val networksChanged: () -> Unit,
+    private val networksChanged: (links: Collection<Int>) -> Unit,
     private val maxNetworks: () -> Int = { DEFAULT_MAX_NETWORKS },
 ) {
     /** In a room, a furni that is no Link answers "no such Link here"; in no room nothing answers. */
@@ -51,7 +51,7 @@ class LinkDialog(
             val id = parse(networkText) ?: return@guarded refused(DELETE, BAD_ID)
             val network = owned(place, id) ?: return@guarded refused(DELETE, NO_NETWORK)
             store.delete(place.playerId, id)
-            networksChanged()
+            networksChanged(network.members + place.furniId)
             val result = LinkReply.Done(DELETE, store.setup(place.furniId), id, emptyList())
             listOf(result) + place.others(network).map { LinkReply.Invalidated(it, id) }
         }
@@ -78,19 +78,24 @@ class LinkDialog(
                 } else {
                     parse(networkText) ?: return@guarded refused(SAVE, BAD_ID)
                 }
-            if (id != null) {
-                val network = owned(place, id) ?: return@guarded refused(SAVE, NO_NETWORK)
-                if (place.others(network).isNotEmpty()) return@guarded refused(SAVE, TAKEN_IN_ROOM)
-            }
+            val joined =
+                if (id != null) {
+                    val network = owned(place, id) ?: return@guarded refused(SAVE, NO_NETWORK)
+                    if (place.others(network).isNotEmpty()) return@guarded refused(SAVE, TAKEN_IN_ROOM)
+                    network.members
+                } else {
+                    emptyList()
+                }
             val before = store.setup(place.furniId).networkId
+            val left = before?.let { owned(place, it)?.members }.orEmpty()
             store.save(place.furniId, LinkSetup(id, hearsOwnRoom))
-            networksChanged()
+            networksChanged(joined + left + place.furniId)
             done(place, SAVE, changed = listOfNotNull(id, before).distinct())
         }
 
     fun pickedUp(linkId: Int) {
         store.disconnect(linkId)
-        networksChanged()
+        networksChanged(listOf(linkId))
     }
 
     private fun guarded(

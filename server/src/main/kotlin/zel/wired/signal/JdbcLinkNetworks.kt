@@ -33,7 +33,10 @@ class JdbcLinkNetworks(
     }
 
     /** After a network edit the next send reads it again. */
-    fun forget() = cache.clear()
+    fun forget(links: Collection<Int>) {
+        val gone = links.toSet()
+        cache.entries.removeIf { (id, known) -> id in gone || known.members.any { it.linkId in gone } }
+    }
 
     /** The Link itself is always among them, network or not, so one that hears its own room keeps hearing it. */
     private fun query(linkId: Int): List<LinkMember> =

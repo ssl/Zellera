@@ -146,7 +146,7 @@ class LinkDialog(
         const val DELETE = 4
         const val CONNECTIONS = 5
 
-        const val DEFAULT_MAX_NETWORKS = 10_000
+        const val DEFAULT_MAX_NETWORKS = 200
         const val LIMIT = 8
         const val NOT_OWNER = 1
         const val NO_NETWORK = 2

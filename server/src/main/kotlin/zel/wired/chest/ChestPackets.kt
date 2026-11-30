@@ -18,6 +18,7 @@ import zel.protocol.generated.WiredValidationErrorOut
 import zel.protocol.generated.WiredValidationErrorOutCodec
 import zel.protocol.generated.WithdrawAllFromChestInCodec
 import zel.protocol.generated.WithdrawCoinsFromChestInCodec
+import zel.protocol.typed.ClientCooldown
 import zel.protocol.typed.PacketPackage
 import zel.protocol.typed.PacketRoute
 import zel.protocol.typed.PacketSession
@@ -34,6 +35,12 @@ class ChestPackets(
     private val levels: (Room) -> Map<Int, Int>,
 ) : PacketPackage {
     override val name = "wired-chests"
+
+    private val preferencesCooldown = ClientCooldown("chest.preferences", SETTINGS_GAP_MS)
+    private val optionsCooldown = ClientCooldown("chest.options", SETTINGS_GAP_MS)
+    private val notificationsCooldown = ClientCooldown("chest.notifications", SETTINGS_GAP_MS)
+    private val lockAllCooldown = ClientCooldown("chest.lockall", SETTINGS_GAP_MS)
+
     override val routes =
         windowRoutes() + tableRoutes() + withdrawalRoutes() + settingsRoutes() + logRoutes() + contractRoutes()
 
@@ -79,16 +86,26 @@ class ChestPackets(
     private fun settingsRoutes(): List<PacketRoute<*>> =
         listOf(
             PacketRoute(SetChestPreferencesInCodec) { session, m ->
-                inRoom(session) { scope, player, _ -> desk.settings.preferences(scope, player, m) }
+                if (preferencesCooldown.acquire(session.client)) {
+                    inRoom(session) { scope, player, _ -> desk.settings.preferences(scope, player, m) }
+                }
             },
             PacketRoute(SetChestOptionsInCodec) { session, m ->
-                inRoom(session) { scope, player, level -> desk.settings.options(scope, player, level, m) }
+                if (optionsCooldown.acquire(session.client)) {
+                    inRoom(session) { scope, player, level -> desk.settings.options(scope, player, level, m) }
+                }
             },
             PacketRoute(ChestNotificationsCodec) { session, m ->
-                inRoom(session) { scope, player, _ -> desk.settings.notifications(scope, player, m) }
+                if (notificationsCooldown.acquire(session.client)) {
+                    inRoom(session) { scope, player, _ -> desk.settings.notifications(scope, player, m) }
+                }
             },
             PacketRoute(LockAllChestsInCodec) { session, m ->
-                inRoom(session) { scope, player, level -> desk.settings.lockAll(scope, player, level, m.lock, m.all) }
+                if (lockAllCooldown.acquire(session.client)) {
+                    inRoom(session) { scope, player, level ->
+                        desk.settings.lockAll(scope, player, level, m.lock, m.all)
+                    }
+                }
             },
             PacketRoute(UpgradeChestInCodec) { session, m ->
                 inRoom(session) { scope, player, _ -> desk.settings.upgrade(scope, player, m.itemId, m.quantity) }
@@ -148,5 +165,6 @@ class ChestPackets(
     private companion object {
         const val NO_READ = "wiredfurni.error.no_read_rights"
         const val NO_PERMISSIONS = "wiredfurni.error.transaction_no_permissions"
+        const val SETTINGS_GAP_MS = 250L
     }
 }

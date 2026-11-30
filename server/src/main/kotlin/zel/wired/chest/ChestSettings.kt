@@ -28,8 +28,11 @@ class ChestSettings(
     ) {
         val (furni, chest) = chests.inRoom(scope.room, m.itemId) ?: return
         if (furni.ownerId != playerId) return
-        chest.preferences = chest.preferences.after(m) { host.filtered(playerId, it) }
-        chests.changed(scope, furni, chest)
+        val after = chest.preferences.after(m) { host.filtered(playerId, it) }
+        if (after != chest.preferences) {
+            chest.preferences = after
+            chests.changed(scope, furni, chest)
+        }
         success(scope, playerId, chest, notifications = false)
     }
 
@@ -41,9 +44,11 @@ class ChestSettings(
     ) {
         val (furni, chest) = chests.inRoom(scope.room, m.itemId) ?: return
         if (furni.ownerId == playerId) {
+            val capacity = m.capacity.coerceIn(0, chest.capacityMax)
+            if (chest.locked == m.locked && chest.autoLock == m.autoLock && chest.capacity == capacity) return
             chest.locked = m.locked
             chest.autoLock = m.autoLock
-            chest.capacity = m.capacity.coerceIn(0, chest.capacityMax)
+            chest.capacity = capacity
             chests.changed(scope, furni, chest)
         } else if (level >= DoorCheck.RIGHTS && m.locked && !chest.locked) {
             chest.locked = true
@@ -58,8 +63,11 @@ class ChestSettings(
     ) {
         val (furni, chest) = chests.inRoom(scope.room, m.itemId) ?: return
         if (furni.ownerId != playerId) return
-        chest.notifications = ChestNotifications.of(m)
-        chests.changed(scope, furni, chest)
+        val after = ChestNotifications.of(m)
+        if (after != chest.notifications) {
+            chest.notifications = after
+            chests.changed(scope, furni, chest)
+        }
         success(scope, playerId, chest, notifications = true)
     }
 

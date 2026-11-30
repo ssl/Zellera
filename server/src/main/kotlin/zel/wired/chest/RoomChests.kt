@@ -33,6 +33,10 @@ class RoomChests(
         var lastFailureDialog = Long.MIN_VALUE
     }
 
+    private data class ChestRow(
+        val chestId: Int,
+    )
+
     private val rooms = ConcurrentHashMap<Room, Looks>()
 
     /** Furni ids are unique over rooms; each chest is used under its room's lock. */
@@ -249,7 +253,7 @@ class RoomChests(
     ) {
         val id = chest.id
         val record = ChestRecord.of(chest, emptyList())
-        writer.write(roomId, Runnable { store.saveChest(id, record) })
+        writer.writeLatest(roomId, ChestRow(id), Runnable { store.saveChest(id, record) })
     }
 
     /** On that room's lane; a room placing it meanwhile takes it, skipping the save. */

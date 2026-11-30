@@ -166,11 +166,7 @@ class RoomEngineWiring(
         val pickups: FurniPickup =
             furni.pickups(wired.variables.pickupConfirm) { scope, furni ->
                 wired.userEffects.get()?.copyPicked(scope.room, furni.id)
-                if (furni.isBuildPass) {
-                    wired.variables.variables
-                        .space(scope.room)
-                        .furniGone(furni.id)
-                }
+                if (furni.isBuildPass) wired.furniGone(scope.room, furni.id)
             }
         val use = FurniUseWiring(services, core, furni, pickups, port::get, behaviourOf)
         val boxes =

@@ -521,7 +521,7 @@ class RoomVariables(
         val roomId = room.info.id
         val boxId = box.id
         boxRevisions.merge(room, 1, Int::plus)
-        space(room).homes.remove(boxId)
+        space(room).boxGone(boxId)
         reach.refer(room, boxId, null)
         shared.remove(SharedKey(roomId, boxId))
         sources[SharedKey(roomId, boxId)] = false

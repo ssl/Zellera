@@ -56,6 +56,15 @@ class UserEffectState(
         if (kept.copies.remove(furniId)) kept.visuals.furniGone(furniId)
     }
 
+    fun furniGone(
+        room: Room,
+        furniId: Int,
+    ) {
+        val kept = rooms[room] ?: return
+        kept.visuals.furniGone(furniId)
+        kept.scoreUses.remove(furniId)
+    }
+
     private fun left(
         room: Room,
         unitIndex: Int,

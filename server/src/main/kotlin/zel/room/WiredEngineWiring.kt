@@ -77,6 +77,15 @@ internal class WiredEngineWiring(
         boxForms.get()?.log(room)?.add(line)
     }
 
+    fun furniGone(
+        room: Room,
+        furniId: Int,
+    ) {
+        variables.variables.space(room).furniGone(furniId)
+        boxForms.get()?.furniGone(room, furniId)
+        userEffects.get()?.furniGone(room, furniId)
+    }
+
     private val usage: UsageGate =
         UsageGate(
             { AccountLevelTable.levelOf(it, services.clients.onlinePlayer(it), services.leaderboard()) },

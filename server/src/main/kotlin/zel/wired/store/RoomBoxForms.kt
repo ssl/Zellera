@@ -12,6 +12,7 @@ import zel.wired.form.DialogSpecs
 import zel.wired.form.SaveChecks
 import zel.wired.form.WiredMasks
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 class RoomBoxForms(
     private val store: WiredStore,
@@ -108,6 +109,26 @@ class RoomBoxForms(
             forms.known[id] = box
             forms.boxes[id] = row.copy(extras = forms.boxes[id]?.extras)
             held(forms, box)
+        }
+    }
+
+    fun furniGone(
+        room: Room,
+        furniId: Int,
+    ) {
+        val forms = rooms[room] ?: return
+        forms.boxes.replaceAll { _, row ->
+            val s = row.settings
+            if (s.picks.none { abs(it) == furniId } && s.picks2.none { abs(it) == furniId }) return@replaceAll row
+            row.copy(
+                settings =
+                    s.copy(
+                        picks = s.picks.filter { abs(it) != furniId },
+                        picks2 = s.picks2.filter { abs(it) != furniId },
+                        furniStates = s.furniStates - furniId,
+                        snapshots = s.snapshots.filter { it.furniId != furniId },
+                    ),
+            )
         }
     }
 

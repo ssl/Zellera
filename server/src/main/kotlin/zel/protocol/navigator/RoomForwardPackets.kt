@@ -89,7 +89,7 @@ class RoomForwardPackets(
         val candidates =
             navigator.publicFolders.values
                 .filter { networkId <= 0 || it.id == networkId }
-                .flatMap(navigator::roomsOf)
+                .flatMap { navigator.roomsOf(it, session.player) }
                 .filter { it.userCount < it.maxPlayers }
         val target =
             candidates.firstOrNull { it.id == homeRoomId }

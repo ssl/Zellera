@@ -90,7 +90,10 @@ class Navigator(
             .filter { it.userCount > 0 && !it.isPublicRoom }
             .take(max)
 
-    fun roomsOf(category: PublicRoomFolder): List<ListedRoom> = rooms.rooms(category.roomIds)
+    fun roomsOf(
+        category: PublicRoomFolder,
+        player: Player,
+    ): List<ListedRoom> = rooms.visibleTo(player, rooms.rooms(category.roomIds))
 
     fun blockRooms(
         category: String,

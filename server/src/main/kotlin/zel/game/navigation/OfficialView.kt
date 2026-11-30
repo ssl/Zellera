@@ -24,7 +24,7 @@ class OfficialView(
             }
         val categories =
             navigator.publicFolders.values.mapNotNull { category ->
-                val rooms = navigator.roomsOf(category).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val rooms = navigator.roomsOf(category, player).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val name = category.name
                 NavigatorBlock(
                     code = "official_${category.id}",

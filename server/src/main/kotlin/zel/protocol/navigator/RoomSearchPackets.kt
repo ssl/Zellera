@@ -79,7 +79,7 @@ class RoomSearchPackets internal constructor(
                     NavigatorMessages.officialRooms(
                         navigator.publicFolders.values
                             .sortedBy { it.order }
-                            .map { NavigatorMessages.PublicFolder(it.name, navigator.roomsOf(it)) },
+                            .map { NavigatorMessages.PublicFolder(it.name, navigator.roomsOf(it, session.player)) },
                         rooms.visibleTo(session.player, rooms.promoted()),
                     ),
                 )

@@ -452,7 +452,7 @@ class RoomBots(
         standsIn: Int?,
     ) {
         byId(scope, bot.id)?.takeIf { it.bot === bot }?.let { remove(scope, it) }
-        keeper?.let(host::player)?.let { return toInventory(it, bot) }
+        keeper?.takeIf { it == bot.ownerId }?.let(host::player)?.let { return toInventory(it, bot) }
         val owner = host.player(bot.ownerId)
         if (standsIn == null || standsIn == scope.room.info.id || owner == null) return
         writes.write(

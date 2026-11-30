@@ -6,6 +6,7 @@ import zel.db.first
 import zel.db.write
 import zel.db.writeEach
 import zel.game.earnings.WiredCreditEarnings
+import zel.game.economy.BalanceChange
 import zel.game.economy.EconomyLedger
 import zel.game.economy.LedgerEntry
 import zel.game.economy.LedgerTransaction
@@ -32,7 +33,19 @@ class JdbcChestStore(
     override fun saveChest(
         furniId: Int,
         chest: ChestRecord,
-    ) = dataSource.inOneTransaction { c -> chests.save(c, furniId, chest) }
+    ) {
+        dataSource.inOneTransaction { c -> chests.save(c, furniId, chest) }
+    }
+
+    override fun upgrade(
+        furniId: Int,
+        chest: ChestRecord,
+        debits: List<LedgerEntry>,
+    ): List<BalanceChange> =
+        dataSource.inOneTransaction { c ->
+            if (chests.save(c, furniId, chest) == 0) throw SQLException("chest $furniId has no furni row")
+            LedgerTransaction(c).postAll(debits)
+        }
 
     override fun roomContracts(roomId: Int): Map<Int, ContractRecord> = contracts.ofRoom(roomId)
 

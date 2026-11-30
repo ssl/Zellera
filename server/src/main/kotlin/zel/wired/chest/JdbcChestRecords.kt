@@ -87,9 +87,7 @@ internal class JdbcChestRecords(
         c: Connection,
         furniId: Int,
         chest: ChestRecord,
-    ) {
-        c.write(SAVE_CHEST) { chest(furniId, chest) }
-    }
+    ): Int = c.write(SAVE_CHEST) { chest(furniId, chest) }
 
     fun move(
         c: Connection,

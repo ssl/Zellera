@@ -106,20 +106,16 @@ class ChestSettings(
         if (refused != null) return result(scope, playerId, chestId, refused)
         // a quantity within the steps left keeps the cost far inside an Int
         val cost = quantity * UPGRADE_COST
+        val ceiling = chest.capacityMax + chest.type.step * quantity
+        val capacity = if (chest.capacity >= chest.capacityMax || chest.capacity < 0) ceiling else chest.capacity
+        val upgraded = ChestRecord.of(chest, emptyList()).copy(capacityMax = ceiling, capacity = capacity)
         val paid =
-            host.withWallet(playerId) {
-                val affordable = host.credits(playerId) >= cost && host.premium(playerId) >= cost
-                if (affordable) {
-                    val ceilingFollows = chest.capacity >= chest.capacityMax || chest.capacity < 0
-                    host.takeCredits(playerId, cost)
-                    chest.capacityMax += chest.type.step * quantity
-                    sendData(scope, furni)
-                    host.takePremium(playerId, cost)
-                    if (ceilingFollows) chest.capacity = chest.capacityMax
-                }
-                affordable
+            host.payUpgrade(playerId, chest.rowId, upgraded, cost) {
+                chest.capacityMax = ceiling
+                sendData(scope, furni)
             }
         if (!paid) return result(scope, playerId, chestId, RESULT_NO_FUNDS)
+        chest.capacity = capacity
         result(scope, playerId, chestId, RESULT_OK)
         chests.changed(scope, furni, chest)
     }

@@ -8,7 +8,9 @@ import zel.db.first
 import zel.db.write
 import zel.game.achievements.GameEvents
 import zel.game.earnings.WiredCreditEarnings
+import zel.game.economy.BalanceChange
 import zel.game.economy.EconomyLedger
+import zel.game.economy.LedgerEntry
 import zel.game.items.Item
 import zel.game.items.ItemServices
 import zel.game.items.Items
@@ -18,6 +20,8 @@ import zel.game.players.Player
 import zel.game.players.WalletWrites
 import zel.game.players.inventory.FurniStash
 import zel.net.clients.ClientConnections
+import zel.protocol.generated.ActivityPointNotificationOut
+import zel.protocol.generated.ActivityPointNotificationOutCodec
 import zel.protocol.generated.FurniListAddOrUpdateOut
 import zel.protocol.generated.FurniListAddOrUpdateOutCodec
 import zel.protocol.generated.FurniListInvalidateOut
@@ -347,29 +351,43 @@ class GameChests(
 
     override fun isWall(baseId: Int): Boolean = items()?.items()?.getItem(baseId)?.type == ProductKind.WALL_FURNI
 
-    override fun credits(playerId: Int): Int = clients.onlinePlayer(playerId)?.profile?.credits ?: 0
-
-    override fun premium(playerId: Int): Int =
-        clients.onlinePlayer(playerId)?.profile?.balance(EconomyLedger.PREMIUM) ?: 0
-
-    override fun takeCredits(
+    override fun payUpgrade(
         playerId: Int,
-        amount: Int,
-    ) {
-        clients.onlinePlayer(playerId)?.wallet?.changeCredits(-amount)
+        rowId: Int,
+        chest: ChestRecord,
+        cost: Int,
+        creditsShown: () -> Unit,
+    ): Boolean {
+        val player = clients.onlinePlayer(playerId) ?: return false
+        return WalletWrites.locked(player) {
+            val profile = player.profile
+            if (profile.credits < cost || profile.balance(EconomyLedger.PREMIUM) < cost) return@locked false
+            val debits =
+                listOf(EconomyLedger.CREDITS, EconomyLedger.PREMIUM).map { currency ->
+                    LedgerEntry(LedgerEntry.newKey("chest-upgrade:$playerId"), playerId, currency, -cost, UPGRADE_CAUSE)
+                }
+            val (credits, premium) = upgraded(rowId, chest, debits) ?: return@locked false
+            WalletWrites.publish(player, EconomyLedger.CREDITS, credits.after)
+            player.client?.send(UserCredits(player))
+            creditsShown()
+            WalletWrites.publish(player, EconomyLedger.PREMIUM, premium.after)
+            val points = ActivityPointNotificationOut(premium.after, premium.amount, EconomyLedger.PREMIUM)
+            player.client?.send(ActivityPointNotificationOutCodec, points)
+            true
+        }
     }
 
-    override fun takePremium(
-        playerId: Int,
-        amount: Int,
-    ) {
-        clients.onlinePlayer(playerId)?.wallet?.changePoints(EconomyLedger.PREMIUM, -amount)
-    }
-
-    override fun <T> withWallet(
-        playerId: Int,
-        work: () -> T,
-    ): T = clients.onlinePlayer(playerId)?.let { WalletWrites.locked(it, work) } ?: work()
+    private fun upgraded(
+        rowId: Int,
+        chest: ChestRecord,
+        debits: List<LedgerEntry>,
+    ): List<BalanceChange>? =
+        try {
+            store.upgrade(rowId, chest, debits)
+        } catch (e: SQLException) {
+            log.error("upgrade of chest {} could not be saved", rowId, e)
+            null
+        }
 
     override fun <T> send(
         playerId: Int,
@@ -401,6 +419,7 @@ class GameChests(
         val log: Logger = LoggerFactory.getLogger(GameChests::class.java)
         const val NOT_IN_ROOM = -1
         const val UNSEEN_FURNI = 1
+        const val UPGRADE_CAUSE = "wired.chest.upgrade"
         const val STARTER_NAME = "wired.chest.starter.name"
         const val STARTER_DESCRIPTION = "wired.chest.starter.description"
         const val CLAIM_KEPT =

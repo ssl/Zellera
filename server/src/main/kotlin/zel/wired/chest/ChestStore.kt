@@ -1,5 +1,7 @@
 package zel.wired.chest
 
+import zel.game.economy.BalanceChange
+import zel.game.economy.LedgerEntry
 import java.sql.Connection
 
 @Suppress("TooManyFunctions") // one store over chests, contracts, logs and notices
@@ -12,6 +14,12 @@ interface ChestStore {
         furniId: Int,
         chest: ChestRecord,
     )
+
+    fun upgrade(
+        furniId: Int,
+        chest: ChestRecord,
+        debits: List<LedgerEntry>,
+    ): List<BalanceChange>
 
     fun roomContracts(roomId: Int): Map<Int, ContractRecord>
 

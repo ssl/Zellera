@@ -11,14 +11,15 @@ class DeviceReading private constructor(
     /** The ten pieces in the order of [NAMES]. */
     val pieces: List<String> = text.split('-').drop(1)
 
-    /** Names of the pieces that differ; a piece either side does not give or cannot trust is skipped. */
     fun differingFrom(other: DeviceReading): List<String> =
         NAMES.indices
-            .filter { compared(pieces[it]) && compared(other.pieces[it]) && pieces[it] != other.pieces[it] }
+            .filter { compared(pieces[it]) && differs(pieces[it], other.pieces[it]) }
             .map(NAMES::get)
 
-    fun sharesPieceWith(other: DeviceReading): Boolean =
-        NAMES.indices.any { compared(pieces[it]) && compared(other.pieces[it]) }
+    fun sharedPieces(other: DeviceReading): Int =
+        NAMES.indices.count { compared(pieces[it]) && compared(other.pieces[it]) }
+
+    fun comparedPieces(): Int = pieces.count(::compared)
 
     /** This reading with each piece it lacks taken from [other]; null when nothing usable is left. */
     fun filledFrom(other: DeviceReading?): DeviceReading? {
@@ -40,5 +41,10 @@ class DeviceReading private constructor(
         fun parse(text: String?): DeviceReading? = text?.takeIf(SHAPE::matches)?.let(::DeviceReading)
 
         private fun compared(piece: String): Boolean = piece.any { it != '0' } && piece.any { it != 'f' }
+
+        private fun differs(
+            given: String,
+            other: String,
+        ): Boolean = other.all { it == '0' } || (compared(other) && given != other)
     }
 }

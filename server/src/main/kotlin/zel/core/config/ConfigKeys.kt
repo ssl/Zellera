@@ -9,6 +9,8 @@ import zel.db.Database
 import zel.db.WriterSize
 import zel.game.camera.CameraAssets
 import zel.game.camera.CameraService
+import zel.game.players.DEVICE_SHARED
+import zel.game.players.DEVICE_SHARED_KEY
 import zel.game.players.TICKET_ADDRESS_KEY
 import zel.net.NetModule
 import zel.net.TransportSettings
@@ -111,6 +113,13 @@ internal object ConfigKeys {
                 description =
                     "Refuse a login whose client is not on the device the play page measured for its ticket; " +
                         "from ZEL_DEVICE_CHECK.",
+            )
+            int(
+                DEVICE_SHARED_KEY.removePrefix("login."),
+                default = DEVICE_SHARED,
+                description =
+                    "Device pieces a login must give the same as the play page measured, or all the page measured " +
+                        "when it measured fewer.",
             )
             int(
                 "device.ban.days",

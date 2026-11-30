@@ -12,6 +12,8 @@ import java.util.concurrent.Semaphore
 private val log = LoggerFactory.getLogger(PlayerLogin::class.java)
 
 private const val DEVICE_CHECK = "login.device.is_checked"
+internal const val DEVICE_SHARED_KEY = "login.device.min_shared_pieces"
+internal const val DEVICE_SHARED = 3
 internal const val TICKET_ADDRESS_KEY = "login.ticket.is_address_bound"
 private const val TICKET_ALIVE = "a.login_ticket_expires_at >= UNIX_TIMESTAMP()"
 private const val CONSUME_TICKET =
@@ -96,7 +98,9 @@ internal class PlayerLogin(
         stored: DeviceReading?,
         sent: DeviceReading?,
     ): TicketLogin.Refused? {
-        if (stored == null || sent == null || !stored.sharesPieceWith(sent)) {
+        if (stored == null || sent == null) return TicketLogin.Refused(TicketLogin.Reason.NO_DEVICE)
+        val wanted = services.config.getInt(DEVICE_SHARED_KEY, DEVICE_SHARED)
+        if (stored.sharedPieces(sent) < stored.comparedPieces().coerceAtMost(wanted).coerceAtLeast(1)) {
             return TicketLogin.Refused(TicketLogin.Reason.NO_DEVICE)
         }
         val differing = stored.differingFrom(sent)

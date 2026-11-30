@@ -248,7 +248,7 @@ class RoomChests(
         chest: Chest,
     ) {
         val id = chest.id
-        val record = ChestRecord.of(chest)
+        val record = ChestRecord.of(chest, emptyList())
         writer.write(roomId, Runnable { store.saveChest(id, record) })
     }
 
@@ -258,7 +258,7 @@ class RoomChests(
         chest: Chest,
     ) {
         val id = chest.id
-        val record = ChestRecord.of(chest)
+        val record = ChestRecord.of(chest, emptyList())
         leaving[id] = chest
         writer.write(
             roomId,

@@ -28,7 +28,10 @@ data class ChestRecord(
         }
 
     companion object {
-        fun of(chest: Chest): ChestRecord =
+        fun of(
+            chest: Chest,
+            furni: List<StoredFurni> = chest.furni.toList(),
+        ): ChestRecord =
             ChestRecord(
                 preferences = chest.preferences,
                 notifications = chest.notifications,
@@ -38,7 +41,7 @@ data class ChestRecord(
                 capacityMax = chest.capacityMax,
                 placed = chest.placed,
                 credits = chest.credits,
-                furni = chest.furni.toList(),
+                furni = furni,
             )
     }
 }

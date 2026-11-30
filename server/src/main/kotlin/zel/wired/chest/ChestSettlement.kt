@@ -2,13 +2,12 @@ package zel.wired.chest
 
 class ChestSettlement(
     val paid: List<Int>,
-    val chests: Map<Int, ChestRecord>,
+    val chests: List<Change>,
     val rows: List<TransactionRow>,
     val delivered: List<Delivery>,
     val payouts: List<Payout> = emptyList(),
     val payerId: Int = 0,
 ) {
-    /** [later] after this one: a chest in both is saved as [later] leaves it. */
     operator fun plus(later: ChestSettlement): ChestSettlement {
         require(payerId == 0 || later.payerId == 0 || payerId == later.payerId) { "one settlement has one payer" }
         return ChestSettlement(
@@ -20,6 +19,15 @@ class ChestSettlement(
             if (payerId != 0) payerId else later.payerId,
         )
     }
+
+    data class Change(
+        val chestId: Int,
+        val record: ChestRecord,
+        val deposited: List<StoredFurni>,
+        val withdrawn: List<StoredFurni>,
+        val creditsIn: Int,
+        val creditsOut: Int,
+    )
 
     data class Delivery(
         val playerId: Int,

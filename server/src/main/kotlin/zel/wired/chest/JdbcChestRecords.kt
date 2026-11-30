@@ -7,9 +7,9 @@ import zel.db.write
 import zel.room.furni.buildpass.BuildPassRowIds
 import zel.wired.chest.ChestRows.ROW_ID
 import zel.wired.chest.ChestRows.tiny
-import zel.wired.store.writeRowByRow
 import java.sql.Connection
 import java.sql.ResultSet
+import java.sql.SQLException
 import javax.sql.DataSource
 
 internal class JdbcChestRecords(
@@ -95,22 +95,58 @@ internal class JdbcChestRecords(
     ) {
         val rowId = BuildPassRowIds.rowOf(c, furniId)
         c.write(SAVE_CHEST) { chest(rowId, chest) }
-        c.write(DELETE_FURNI) { int(rowId) }
-        c.writeRowByRow(SAVE_FURNI, chest.furni) { furni ->
-            int(furni.slotId)
-            long(furni.transactionId)
-            int(furni.definitionId)
-            int(furni.spriteId)
-            boolean(furni.isWall)
-            boolean(furni.groupable)
-            string(furni.state)
-            string(furni.posterCode)
-            int(furni.limitedNumber)
-            int(furni.limitedTotal)
-            int(furni.extra)
-            int(furni.furniId)
-            int(rowId)
+    }
+
+    fun move(
+        c: Connection,
+        change: ChestSettlement.Change,
+    ) {
+        val rowId = BuildPassRowIds.rowOf(c, change.chestId)
+        c.write(CREATE_CHEST) { chest(rowId, change.record) }
+        change.deposited.forEach { furni ->
+            val stored =
+                c.write(SAVE_FURNI) {
+                    int(furni.slotId)
+                    long(furni.transactionId)
+                    int(furni.definitionId)
+                    int(furni.spriteId)
+                    boolean(furni.isWall)
+                    boolean(furni.groupable)
+                    string(furni.state)
+                    string(furni.posterCode)
+                    int(furni.limitedNumber)
+                    int(furni.limitedTotal)
+                    int(furni.extra)
+                    int(furni.furniId)
+                    int(rowId)
+                }
+            one(stored) { "chest ${change.chestId} took no furni ${furni.slotId}" }
         }
+        change.withdrawn.forEach { furni ->
+            val taken =
+                c.write(TAKE_FURNI) {
+                    int(rowId)
+                    int(furni.slotId)
+                    int(furni.furniId)
+                }
+            one(taken) { "chest ${change.chestId} no longer holds furni ${furni.slotId}" }
+        }
+        if (change.creditsIn == 0 && change.creditsOut == 0) return
+        val net = change.creditsIn - change.creditsOut
+        val moved =
+            c.write(MOVE_CREDITS) {
+                int(net)
+                int(rowId)
+                int(net)
+            }
+        one(moved) { "chest ${change.chestId} no longer holds ${change.creditsOut} credits" }
+    }
+
+    private fun one(
+        rows: Int,
+        refusal: () -> String,
+    ) {
+        if (rows != 1) throw SQLException(refusal())
     }
 
     private fun Params.chest(
@@ -121,7 +157,6 @@ internal class JdbcChestRecords(
         val notify = chest.notifications
         string(look.name.take(ChestPreferences.MAX_NAME))
         string(look.description.take(ChestPreferences.MAX_DESCRIPTION))
-        int(chest.credits)
         int(chest.capacity)
         int(chest.capacityMax)
         int(tiny(look.lid))
@@ -160,13 +195,15 @@ internal class JdbcChestRecords(
         const val ONE_CHEST = "SELECT $CHEST_COLUMNS FROM wired_chests c WHERE c.furni_id = $ROW_ID"
         const val ONE_FURNI =
             "SELECT $FURNI_COLUMNS FROM wired_chest_furni f WHERE f.chest_id = $ROW_ID ORDER BY f.slot_id"
-        const val SAVE_CHEST =
-            "INSERT INTO wired_chests (furni_id, name, description, credits, capacity, capacity_max, appearance, " +
+        const val INSERT_CHEST =
+            "INSERT INTO wired_chests (furni_id, name, description, capacity, capacity_max, appearance, " +
                 "preview_mode, preview_amount, placed, access_open, access_donate, locked, auto_lock, wired_enabled, " +
                 "notify_mode, notify_full, notify_donation, notify_withdraw, notify_empty, notify_wired) " +
-                "SELECT i.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? " +
-                "FROM furni i WHERE i.id = ? ON DUPLICATE KEY UPDATE name = VALUES(name), " +
-                "description = VALUES(description), credits = VALUES(credits), capacity = VALUES(capacity), " +
+                "SELECT i.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? " +
+                "FROM furni i WHERE i.id = ? ON DUPLICATE KEY UPDATE "
+        const val SAVE_CHEST =
+            INSERT_CHEST + "name = VALUES(name), " +
+                "description = VALUES(description), capacity = VALUES(capacity), " +
                 "capacity_max = VALUES(capacity_max), appearance = VALUES(appearance), " +
                 "preview_mode = VALUES(preview_mode), preview_amount = VALUES(preview_amount), " +
                 "placed = VALUES(placed), access_open = VALUES(access_open), access_donate = VALUES(access_donate), " +
@@ -174,7 +211,10 @@ internal class JdbcChestRecords(
                 "notify_mode = VALUES(notify_mode), notify_full = VALUES(notify_full), " +
                 "notify_donation = VALUES(notify_donation), notify_withdraw = VALUES(notify_withdraw), " +
                 "notify_empty = VALUES(notify_empty), notify_wired = VALUES(notify_wired)"
-        const val DELETE_FURNI = "DELETE FROM wired_chest_furni WHERE chest_id = ?"
+        const val CREATE_CHEST = INSERT_CHEST + "furni_id = furni_id"
+        const val MOVE_CREDITS = "UPDATE wired_chests SET credits = credits + ? WHERE furni_id = ? AND credits + ? >= 0"
+        const val TAKE_FURNI =
+            "DELETE FROM wired_chest_furni WHERE chest_id = ? AND slot_id = ? AND COALESCE(furni_id, 0) = ?"
         const val SAVE_FURNI =
             "INSERT INTO wired_chest_furni (slot_id, transaction_id, definition_id, sprite_id, is_wall, groupable, " +
                 "state, poster_code, limited_number, limited_total, extra, furni_id, chest_id) " +

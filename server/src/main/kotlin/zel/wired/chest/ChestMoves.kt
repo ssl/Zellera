@@ -54,7 +54,16 @@ class ChestMoves(
         internal fun settlement(): ChestSettlement =
             ChestSettlement(
                 paid.toList(),
-                deltas.values.associate { it.chest.id to ChestRecord.of(it.chest) },
+                deltas.values.map {
+                    ChestSettlement.Change(
+                        it.chest.id,
+                        ChestRecord.of(it.chest, emptyList()),
+                        it.deposited.toList(),
+                        it.withdrawn.toList(),
+                        it.creditsIn,
+                        it.creditsOut,
+                    )
+                },
                 rows,
                 delivered.toList(),
                 payouts.toList(),
@@ -158,7 +167,6 @@ class ChestMoves(
         host.settle(scope.room.info.id, settlement) { inner -> reverse(inner, reversals) }
     }
 
-    /** Saves the reverted state, so no later save writes lost state. */
     private fun reverse(
         scope: RoomScope,
         reversals: List<Reversal>,
@@ -170,7 +178,7 @@ class ChestMoves(
             chest.credits = (chest.credits - back.creditsIn + back.creditsOut).coerceAtLeast(0)
         }
         reversals.map { it.chestId }.distinct().forEach { id ->
-            chests.inRoom(scope.room, id)?.let { (furni, chest) -> chests.changed(scope, furni, chest) }
+            chests.inRoom(scope.room, id)?.let { (furni, chest) -> chests.shown(scope, furni, chest) }
         }
     }
 

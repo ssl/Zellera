@@ -31,7 +31,9 @@ import zel.room.RoomScope
 import zel.wired.store.WiredWriter
 import zel.wired.timing.RoomPoster
 import java.sql.Connection
+import java.sql.SQLException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 @Suppress("LongParameterList") // the server services a chest reaches
 class GameChests(
@@ -47,6 +49,9 @@ class GameChests(
     private val later: (playerId: Int, job: Runnable) -> Unit = { _, job -> job.run() },
 ) : ChestHost {
     private val onTables = ConcurrentHashMap<Int, OwnedFurni>()
+    private val turns = AtomicLong()
+    private val queuedUpTo = ConcurrentHashMap<Int, Long>()
+    private val failedUpTo = ConcurrentHashMap<Int, Long>()
 
     override fun isOnline(playerId: Int): Boolean = clients.onlinePlayer(playerId) != null
 
@@ -121,11 +126,16 @@ class GameChests(
         settlement: ChestSettlement,
         undo: (RoomScope) -> Unit,
     ) {
+        val chestIds = settlement.chests.map { it.chestId }.distinct()
+        val turn = turns.incrementAndGet()
+        chestIds.forEach { queuedUpTo.merge(it, turn, ::maxOf) }
         writer.write(
             roomId,
             Runnable {
-                val written = written(settlement)
+                val afterFailure = chestIds.any { (failedUpTo[it] ?: 0) >= turn }
+                val written = if (afterFailure) null else written(settlement)
                 if (written == null) {
+                    chestIds.forEach { id -> queuedUpTo[id]?.let { last -> failedUpTo.merge(id, last, ::maxOf) } }
                     putBackPaid(settlement)
                     poster.post(roomId, 0, undo)
                 } else {
@@ -133,6 +143,7 @@ class GameChests(
                     deliver(written.created)
                     paidOut(settlement, written.purses)
                 }
+                chestIds.forEach { id -> if (queuedUpTo.remove(id, turn)) failedUpTo.remove(id) }
             },
         )
     }
@@ -197,7 +208,11 @@ class GameChests(
         stored: StoredFurni,
     ): OwnedFurni? {
         val manager = items()?.items() ?: return null
-        return kept(connection, manager, playerId, stored.furniId) ?: manager.newFurni(
+        if (stored.furniId > 0) {
+            return kept(connection, manager, playerId, stored.furniId)
+                ?: throw SQLException("furni ${stored.furniId} taken from a chest is no longer the chest's")
+        }
+        return manager.newFurni(
             connection,
             playerId,
             manager.getItem(stored.definitionId),
@@ -213,7 +228,6 @@ class GameChests(
         playerId: Int,
         furniId: Int,
     ): OwnedFurni? {
-        if (furniId <= 0) return null
         val claimed =
             connection.write(CLAIM_KEPT) {
                 int(playerId)

@@ -56,7 +56,7 @@ class JdbcChestStore(
                     int(settlement.payerId)
                 }
             if (parked.any { it != 1 }) throw SQLException("a furni paid into a chest is no longer the payer's")
-            settlement.chests.forEach { (id, record) -> chests.save(c, id, record) }
+            settlement.chests.forEach { change -> chests.move(c, change) }
             c.writeEach(LOG, settlement.rows) { row -> entry(row) }
             c.writeEach(LOG_FURNI, settlement.rows.flatMap(::furniLines)) { line -> furniLine(line) }
             val created =

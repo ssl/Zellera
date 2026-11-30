@@ -1,6 +1,7 @@
 package zel.db.migration
 
 import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.MigrationVersion
 import org.flywaydb.core.api.configuration.FluentConfiguration
 import org.flywaydb.core.api.exception.FlywayValidateException
 import zel.db.Sql
@@ -83,7 +84,22 @@ class Migrations(
     private fun admit(step: String) {
         val schema = inspect()
         if (schema is Schema.Foreign) throw schema.refusal(step)
-        if (schema is Schema.Managed) unknownRefusal(step, unknownApplied())?.let { throw it }
+        if (schema is Schema.Managed) {
+            unknownRefusal(step, unknownApplied())?.let { throw it }
+            acceptSplitV5()
+        }
+    }
+
+    private fun acceptSplitV5() {
+        val split =
+            runner
+                .info()
+                .all()
+                .firstOrNull { it.version == V5 }
+                ?.resolvedChecksum ?: return
+        if (split == RELEASED_V5_CHECKSUM) return
+        tables.write(CLEAR_FAILED_V5, V5.version, RELEASED_V5_CHECKSUM)
+        tables.write(ACCEPT_SPLIT_V5, split, V5.version, RELEASED_V5_CHECKSUM)
     }
 
     /** Applied migrations this jar does not package: a newer version ran on this database. */
@@ -120,6 +136,12 @@ class Migrations(
             }
 
         private const val HISTORY_TABLE = "flyway_schema_history"
+        private val V5: MigrationVersion = MigrationVersion.fromVersion("5")
+        private const val RELEASED_V5_CHECKSUM = -2077402528
+        private const val CLEAR_FAILED_V5 =
+            "DELETE FROM $HISTORY_TABLE WHERE version = ? AND checksum = ? AND success = 0"
+        private const val ACCEPT_SPLIT_V5 =
+            "UPDATE $HISTORY_TABLE SET checksum = ? WHERE version = ? AND checksum = ? AND success = 1"
         private const val TABLE_NAMES =
             "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()"
     }

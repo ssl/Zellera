@@ -42,7 +42,7 @@ HK.start((main) => HK.load(main, `/help-requests/${HK.param(2)}`, function rende
       [
         panel({ id: 'help-facts', title: 'Request', body: facts([
           ['From', q.playerId > 0 ? h('a', { href: urls.user(q.playerId) }, name(q.playerId)) : [q.guestName || 'A visitor', ' ', pill('no account')]],
-          q.playerId > 0 ? null : ['E-mail', q.contact ? h('a', { href: `mailto:${q.contact}` }, q.contact) : '-'],
+          q.playerId > 0 ? null : ['E-mail', q.contact ? h('a', { href: `mailto:${q.contact.split('@').map(encodeURIComponent).join('@')}` }, q.contact) : '-'],
           ['Sent', fmt.dateTime(q.created)],
           ['Address', h('span', { class: 'mono' }, q.ip || '-')],
           ['Staff', q.staffId > 0 ? h('a', { href: urls.user(q.staffId) }, name(q.staffId)) : 'Nobody yet'],

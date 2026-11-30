@@ -26,7 +26,7 @@ const OPEN_PER_PLAYER = 3;
 const PER_ADDRESS_DAY = 10;
 const MINE_ROWS = 20;
 const SEND_LIMIT = ['help-request', 3, 3600];
-const MAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
+const MAIL = /^[^\s@?&%"'<>,;]{1,64}@[^\s@?&%"'<>,;]{1,190}\.[^\s@?&%"'<>,;]{2,63}$/;
 const STATE = { 1: 'open', 2: 'picked', 0: 'closed' };
 
 const playerId = async (ctx) => Number((await signedIn(ctx))?.userId ?? 0);

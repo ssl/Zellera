@@ -130,11 +130,55 @@ class PetStore(
         }
     }
 
-    fun savePlantBreeding(flags: PlantBreedFlags) {
-        log.orFallback("saving the breeding flags of plant ${flags.id}", Unit) {
-            sql.write(PLANT_BREED_SQL, flags.breedable, flags.allowsBreeding, flags.id)
+    fun allowBreeding(
+        id: Int,
+        allows: Boolean,
+        inRoom: Int,
+    ) {
+        log.orFallback("saving the breeding switch of plant $id", Unit) {
+            sql.write(ALLOW_BREEDING_SQL) {
+                boolean(allows)
+                int(id)
+                int(inRoom)
+            }
         }
     }
+
+    fun rebreed(
+        id: Int,
+        inRoom: Int,
+    ): Boolean =
+        log.orFallback("making plant $id breedable", false) {
+            sql.write(REBREED_SQL) {
+                int(id)
+                int(inRoom)
+            } == 1
+        }
+
+    fun <T : Any> breed(
+        first: Int,
+        second: Int,
+        inRoom: Int,
+        payout: (Connection) -> T?,
+    ): T? =
+        log.orFallback("breeding plants $first and $second", null) {
+            dataSource.connection.use { connection ->
+                connection.allOrNothing {
+                    val bred =
+                        connection.write(BREED_SQL) {
+                            int(first)
+                            int(second)
+                            int(inRoom)
+                        } == 2
+                    if (bred) payout(connection) else null
+                }
+            }
+        }
+
+    fun breedFlags(id: Int): PlantBreedFlags? =
+        log.orFallback("reading the breeding flags of plant $id", null) {
+            sql.select(BREED_FLAGS_SQL, id).first { PlantBreedFlags(id, it.getBoolean(1), it.getBoolean(2)) }
+        }
 
     fun groom(
         look: HorseLook,
@@ -325,7 +369,16 @@ class PetStore(
             "UPDATE pets JOIN monster_plants ON monster_plants.pet_id = pets.id " +
                 "SET pets.born_at = ?, monster_plants.dies_at = ?, monster_plants.is_dead = FALSE WHERE pets.id = ?"
         const val DEAD_SQL = "UPDATE monster_plants SET is_dead = TRUE WHERE pet_id = ? AND is_dead = FALSE"
-        const val PLANT_BREED_SQL = "UPDATE monster_plants SET breedable = ?, allow_breeding = ? WHERE pet_id = ?"
+        const val PLANT_IN_ROOM_SQL = "UPDATE monster_plants JOIN pets ON pets.id = monster_plants.pet_id SET"
+        const val ALLOW_BREEDING_SQL =
+            "$PLANT_IN_ROOM_SQL monster_plants.allow_breeding = ? WHERE monster_plants.pet_id = ? AND pets.room_id = ?"
+        const val REBREED_SQL =
+            "$PLANT_IN_ROOM_SQL monster_plants.breedable = TRUE WHERE monster_plants.pet_id = ? AND pets.room_id = ? " +
+                "AND monster_plants.breedable = FALSE"
+        const val BREED_SQL =
+            "$PLANT_IN_ROOM_SQL monster_plants.breedable = FALSE, monster_plants.allow_breeding = FALSE " +
+                "WHERE monster_plants.pet_id IN (?, ?) AND pets.room_id = ? AND monster_plants.breedable = TRUE"
+        const val BREED_FLAGS_SQL = "SELECT breedable, allow_breeding FROM monster_plants WHERE pet_id = ? LIMIT 1"
         const val COAT_SQL = "UPDATE pets SET race = ? WHERE id = ? AND room_id = ?"
         const val ENSURE_HORSE_SQL =
             "INSERT IGNORE INTO horses (pet_id) SELECT id FROM pets WHERE id = ? AND room_id = ?"

@@ -70,7 +70,7 @@ class RoomPets(
     val toys = PetToys(this)
     val football = PetFootball()
     val nests = PetNests(this, store, persist)
-    val breeding = PlantBreeding(this, store, persist)
+    val breeding = PlantBreeding(this, store, writes, inRoom)
     val horses = HorseCare(this, store, writes, inRoom)
     val jumps = HorseJumps(this, ::horseJumped)
 

@@ -2,6 +2,7 @@ package zel.room.unit.pet
 
 import zel.game.achievements.GameEvents
 import zel.game.items.MonsterPlantSeeds
+import zel.game.items.OwnedFurni
 import zel.game.pets.MonsterPlant
 import zel.game.pets.PetAchievements
 import zel.game.pets.PetEvent
@@ -9,21 +10,22 @@ import zel.game.pets.PetMessages
 import zel.game.players.Player
 import zel.game.quests.CountedAction
 import zel.game.quests.PlayerActions
-import zel.protocol.generated.FurniListInvalidateOut
-import zel.protocol.generated.FurniListInvalidateOutCodec
 import zel.protocol.generated.PetBreedingOut
 import zel.protocol.generated.PetBreedingOutCodec
 import zel.protocol.generated.PetBreedingResultOutCodec
-import zel.protocol.outgoing.inventory.AddRoomItem
 import zel.room.RoomScope
+import zel.room.RoomWrites
 import zel.room.tick.Audience
 import zel.room.tick.Lane
+import java.sql.Connection
+import java.sql.SQLException
 import java.util.Random
 
 class PlantBreeding(
     private val pets: RoomPets,
     private val store: PetStore,
-    private val persist: (Runnable) -> Unit,
+    private val writes: RoomWrites,
+    private val inRoom: (Int, (RoomScope) -> Unit) -> Unit,
 ) {
     /** An open ask to breed with the plant it hangs on; it lasts [ASK_MILLIS] and a newer ask takes its place. */
     data class Proposal(
@@ -121,8 +123,19 @@ class PlantBreeding(
         val plant = plant(scope, petId) ?: return
         if (plant.pet.userId != playerId || !plant.pet.isBreedable) return
         plant.pet.allowsBreeding = !plant.pet.allowsBreeding
-        saveFlags(plant.pet)
+        val roomId = scope.room.info.id
+        val allows = plant.pet.allowsBreeding
+        writes.write(roomId, Runnable { store.allowBreeding(petId, allows, roomId) })
         pets.plantCare.sendStatus(scope, plant.placed, plant.pet)
+    }
+
+    fun rebreed(
+        scope: RoomScope,
+        plant: MonsterPlant,
+    ) {
+        plant.breedable = true
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { if (!store.rebreed(plant.id, roomId)) resync(roomId, listOf(plant)) })
     }
 
     private fun breed(
@@ -136,12 +149,42 @@ class PlantBreeding(
             it.placed.proposal = null
             it.pet.breedable = false
             it.pet.allowsBreeding = false
-            saveFlags(it.pet)
             pets.plantCare.sendStatus(scope, it.placed, it.pet)
             showBred(scope, it)
         }
         val parents = pair.map { Parent(it.pet.userId, ownerInRoom(scope, it.pet), it.pet.rarity) }
-        persist(Runnable { handOutSeeds(first.pet, parents) })
+        val plants = pair.map { it.pet }
+        val roomId = scope.room.info.id
+        writes.write(roomId, Runnable { bred(roomId, plants, parents) })
+    }
+
+    private fun bred(
+        roomId: Int,
+        plants: List<MonsterPlant>,
+        parents: List<Parent>,
+    ) {
+        val plant = plants[0]
+        val seeds =
+            store.breed(plants[0].id, plants[1].id, roomId) { connection -> seedsFor(connection, plant, parents) }
+        if (seeds == null) return resync(roomId, plants)
+        handOutSeeds(plant, parents, seeds)
+    }
+
+    private fun resync(
+        roomId: Int,
+        plants: List<MonsterPlant>,
+    ) {
+        val stored = plants.mapNotNull { store.breedFlags(it.id) }
+        inRoom(roomId) { scope ->
+            stored.forEach { flags ->
+                val plant = plants.first { it.id == flags.id }
+                plant.breedable = flags.breedable
+                plant.allowsBreeding = flags.allowsBreeding
+                pets.byId(scope, plant.id)?.takeIf { it.pet === plant }?.let {
+                    pets.plantCare.sendStatus(scope, it, plant)
+                }
+            }
+        }
     }
 
     private data class Parent(
@@ -160,60 +203,64 @@ class PlantBreeding(
         unit.statuses.remove(PetLines.GESTURE)
     }
 
+    private class Seed(
+        val owner: Player,
+        val furni: OwnedFurni,
+        val rarity: Int,
+        val rare: Boolean,
+    )
+
     /**
      * One seed per owner in the room, unless two owners bred and the lot leaves one of them out. A seed has the
      * rarity of its owner's plant; two rare parents may give rare seeds.
      */
+    private fun seedsFor(
+        connection: Connection,
+        plant: MonsterPlant,
+        parents: List<Parent>,
+    ): List<Seed> {
+        val services = plant.services
+        val random = services.random()
+        val growers = parents.filter { it.owner != null }.distinctBy { it.ownerId }
+        val lots = seedLots(growers.size > 1, pets.tuning.plants.oneSeedPercent, random)
+        val rare = mutates(parents[0].rarity, parents[1].rarity, pets.tuning.plants.rareParentFrom, random)
+        val definition = MonsterPlantSeeds.definition(services.items(), rare) ?: return emptyList()
+        return growers
+            .filterIndexed { i, _ -> i in lots }
+            .map { grower ->
+                val owner = checkNotNull(grower.owner)
+                val made =
+                    services.items().newFurni(connection, owner.profile.id, definition, 0, 0, grower.rarity.toString())
+                Seed(owner, made ?: throw SQLException("seed not created"), grower.rarity, rare)
+            }
+    }
+
     private fun handOutSeeds(
         plant: MonsterPlant,
         parents: List<Parent>,
+        seeds: List<Seed>,
     ) {
-        val services = plant.services
-        val random = services.random()
         parents.forEach { parent ->
             parent.owner?.let {
                 PlayerActions.progress(it, CountedAction.BREED_MONSTER_PLANT, 1)
             }
         }
-        val growers = parents.filter { it.owner != null }.distinctBy { it.ownerId }
-        val owners = growers.mapNotNull { it.owner }
-        val lots = seedLots(owners.size > 1, pets.tuning.plants.oneSeedPercent, random)
-        val rare = mutates(parents[0].rarity, parents[1].rarity, pets.tuning.plants.rareParentFrom, random)
-        val seeds =
-            growers
-                .filterIndexed { i, _ -> i in lots }
-                .map { grower -> handSeed(plant, checkNotNull(grower.owner), grower.rarity, rare) }
-                .filter { it !== PetMessages.PlantSeed.NONE }
-        val shown = seeds + List(2 - seeds.size) { PetMessages.PlantSeed.NONE }
+        val owners = parents.mapNotNull { it.owner }.distinctBy { it.profile.id }
+        val given =
+            seeds.map { seed ->
+                val profile = seed.owner.profile
+                pets.host.progress(profile.id, GameEvents.PLANT_BRED, BREEDER_POINTS)
+                seed.owner.inventory.furni
+                    .deliver(seed.furni)
+                val base = seed.furni.definition
+                val id = seed.furni.id
+                PetMessages.PlantSeed(id, base.spriteId, base.name, profile.id, profile.name, seed.rarity, seed.rare)
+            }
+        val shown = given + List(2 - given.size) { PetMessages.PlantSeed.NONE }
         val result = PetMessages.plantBreedingResult(shown[0], shown[1])
         owners.mapNotNull { it.client }.forEach { PetMessages.send(it, PetBreedingResultOutCodec, result) }
         val ownerIds = owners.map { it.profile.id }
-        PetAchievements.credit(services, PetEvent.SeedsHandedOut(ownerIds, shown[0].userId, shown[1].userId))
-    }
-
-    private fun handSeed(
-        plant: MonsterPlant,
-        owner: Player,
-        rarity: Int,
-        rare: Boolean,
-    ): PetMessages.PlantSeed {
-        val services = plant.services
-        val seedFurni = MonsterPlantSeeds.definition(services.items(), rare) ?: return PetMessages.PlantSeed.NONE
-        val profile = owner.profile
-        pets.host.progress(profile.id, GameEvents.PLANT_BRED, BREEDER_POINTS)
-        val made = services.items().newFurni(profile.id, seedFurni, 0, 0, rarity.toString())
-        val seed = checkNotNull(made) { "seed not created" }
-        owner.inventory.furni.put(seed)
-        owner.client?.send(AddRoomItem(seed))
-        owner.client?.send(FurniListInvalidateOutCodec, FurniListInvalidateOut)
-        val base = seed.definition
-        return PetMessages.PlantSeed(seed.id, base.spriteId, base.name, profile.id, profile.name, rarity, rare)
-    }
-
-    /** Saves the plant's breeding flags off the room lock. */
-    fun saveFlags(plant: MonsterPlant) {
-        val row = PetStore.PlantBreedFlags(plant.id, plant.breedable, plant.allowsBreeding)
-        persist(Runnable { store.savePlantBreeding(row) })
+        PetAchievements.credit(plant.services, PetEvent.SeedsHandedOut(ownerIds, shown[0].userId, shown[1].userId))
     }
 
     private fun ownerInRoom(

@@ -102,8 +102,7 @@ class PlantCare(
         placed: RoomPet,
         plant: MonsterPlant,
     ) {
-        plant.breedable = true
-        pets.breeding.saveFlags(plant)
+        pets.breeding.rebreed(scope, plant)
         pets.unitOf(scope, placed)?.let { pets.plants.rebred(scope, plant, it) }
         sendStatus(scope, placed, plant)
     }

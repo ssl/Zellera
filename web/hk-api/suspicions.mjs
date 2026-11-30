@@ -1,6 +1,6 @@
 import { intParam, likePrefix, sql } from '../cms/lib/sql.mjs';
 import { HK_API } from './index.mjs';
-import { audit } from './_guard.mjs';
+import { audit, higherRank } from './_guard.mjs';
 import { charCount, findUser } from './actions-lib.mjs';
 import { ref, userIdParam } from './users-shared.mjs';
 import { SECONDS_PER_HOUR } from '../lib/time.mjs';
@@ -88,8 +88,13 @@ const clear = async (req, res, ctx) => {
   if (!ctx.rateLimit(res, 'hk-action', 30, 3600)) return;
   const id = userIdParam(ctx.params.id);
   if (!id) return ctx.send.notFound(res, 'No user has that id.');
-  const [u] = await ctx.db.query(sql`SELECT id, name FROM players WHERE id = ${id} LIMIT 1`);
+  const [u] = await ctx.db.query(sql`SELECT id, name, rank_id FROM players WHERE id = ${id} LIMIT 1`);
   const target = { targetId: id, label: u ? String(u.name) : `User #${id}` };
+  const refusal = u ? higherRank(ctx.staff, u.rank_id, String(u.name)) : null;
+  if (refusal) {
+    await audit(ctx, { action: 'hk.suspicions.clear', ...target, detail: `refused: ${refusal}`, success: false });
+    return ctx.send.error(res, 403, 'Not for your rank', refusal);
+  }
   let result;
   try {
     result = await ctx.db.remove(sql`DELETE FROM suspicions WHERE player_id = ${id}`);

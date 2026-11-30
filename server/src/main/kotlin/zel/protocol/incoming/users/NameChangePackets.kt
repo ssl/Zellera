@@ -55,34 +55,42 @@ class NameChangePackets(
             return
         }
         val suggestions = ArrayList<String>()
-        val verdict =
-            when {
-                requested.length < rules.playerNameMin -> {
-                    NameVerdict.SHORT
-                }
-
-                requested.length > rules.playerNameMax -> {
-                    NameVerdict.LONG
-                }
-
-                isTaken(player, requested) -> {
-                    repeat(SUGGESTIONS) { suggestions += requested + services.random().nextInt(SUGGESTION_BOUND) }
-                    NameVerdict.TAKEN
-                }
-
-                !passesFilter(player, requested) || !isSpelledWell(requested) -> {
-                    NameVerdict.UNFIT
-                }
-
-                else -> {
-                    player.stats.standing.checkedNewName = requested
-                    NameVerdict.FREE
-                }
-            }
+        val verdict = verdict(player, requested, suggestions)
+        if (verdict == NameVerdict.FREE) player.stats.standing.checkedNewName = requested
         val answer = ChangeNameCheckResult(verdict, requested, suggestions)
         client.channel.attr(LAST_CHECK).set(answer)
         client.send(answer)
     }
+
+    private fun verdict(
+        player: Player,
+        requested: String,
+        suggestions: MutableList<String>? = null,
+    ): NameVerdict =
+        when {
+            requested.length < rules.playerNameMin -> {
+                NameVerdict.SHORT
+            }
+
+            requested.length > rules.playerNameMax -> {
+                NameVerdict.LONG
+            }
+
+            isTaken(player, requested) -> {
+                if (suggestions != null) {
+                    repeat(SUGGESTIONS) { suggestions += requested + services.random().nextInt(SUGGESTION_BOUND) }
+                }
+                NameVerdict.TAKEN
+            }
+
+            !passesFilter(player, requested) || !isSpelledWell(requested) -> {
+                NameVerdict.UNFIT
+            }
+
+            else -> {
+                NameVerdict.FREE
+            }
+        }
 
     private fun isTaken(
         player: Player,
@@ -126,9 +134,10 @@ class NameChangePackets(
             countNamePicked(player)
             return
         }
-        if (requested != standing.checkedNewName) return
-        if (reserved(player, requested)) {
-            client.send(ChangeNameCheckResult(NameVerdict.TAKEN, requested))
+        if (requested.isEmpty() || requested != standing.checkedNewName) return
+        val verdict = verdict(player, requested)
+        if (verdict != NameVerdict.FREE) {
+            client.send(ChangeNameCheckResult(verdict, requested))
             return
         }
         val oldName = player.profile.name

@@ -54,8 +54,12 @@ object PetRows {
                 condition(row.stats)
                 int(row.id)
             }
-        if (changed != 1) throw SQLException("Unable to update pet ${row.id}")
+        if (changed != 1) throw NotInInventory(row.id)
     }
+
+    class NotInInventory(
+        id: Int,
+    ) : SQLException("Pet $id stands in no inventory")
 
     fun insert(
         connection: Connection,

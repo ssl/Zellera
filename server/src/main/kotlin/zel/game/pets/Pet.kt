@@ -95,6 +95,10 @@ open class Pet(
         val storedId = id
         try {
             services.dataSource.connection.use { connection -> connection.allOrNothing { save(connection) } }
+        } catch (e: PetRows.NotInInventory) {
+            id = storedId
+            markChanged()
+            LOGGER.debug(e.message)
         } catch (e: SQLException) {
             id = storedId
             markChanged()
